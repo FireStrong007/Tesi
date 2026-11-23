@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { importFit } from "../src/lib/db/importer";
 import { addDays, addDevice, ensureDefaultUser, sleepSessions, sleepTotal, startOfDay } from "../src/lib/db/repo";
-import { BaseType as B } from "../src/lib/fit/decoder";
-import { FitEncoder, toGarminTs } from "../src/lib/fit/encoder";
+import { BaseType as B } from "@bridge/synth/fit/decoder";
+import { FitEncoder, toGarminTs } from "@bridge/synth/fit/encoder";
 import { memoryDb } from "./helpers";
 
 /** A made-up night in the structure of a vívosmart 5 SLEEP file (the messages and fields the band writes). */
