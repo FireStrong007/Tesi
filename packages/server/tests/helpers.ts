@@ -74,7 +74,7 @@ export async function testServer(opts: { app?: AppId; dir: string; dataFile?: st
   const log = createLogger({ secrets: configSecrets(config), sink: (line) => logs.push(line) });
   const clock = { t: NOW.getTime() };
   const now = () => clock.t;
-  const auth = new AuthStore(config.authDb, config.sessionIdleMs, now);
+  const auth = new AuthStore(config.authDb, config.sessionIdleMs, now, { app: appId });
   // like main.ts: the accounts belong to one data source (throws on another one)
   try {
     auth.bindSource(config.source);

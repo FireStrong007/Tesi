@@ -32,6 +32,11 @@ export interface GimaParticipantSpec {
   /** days with data (0 = a watch but no data yet) */
   days: number;
   endDaysAgo?: number;
+  /**
+   * days (0 = the last one, 1 = the one before, …) without heart rate, blood pressure and the other
+   * spot measurements, as with a watch left on the table: the monitoring shows «nessuna misura»
+   */
+  skipDays?: number[];
   /** ECG recordings over the period */
   ecgs?: number;
   omit?: GimaTable[];
@@ -48,9 +53,20 @@ export function defaultGimaParticipants(days = 21): GimaParticipantSpec[] {
   ];
 }
 
-/** `n` more participants with every section, data until now: enough people for the comparison */
+/**
+ * `n` more participants with every section, data until now: enough people for the comparison. For
+ * the monitoring's cases, one in five has no measurements today and three days ago, and the fourth
+ * one's data stop three days ago.
+ */
 export function gimaCohortParticipants(n: number, days = 21): GimaParticipantSpec[] {
-  return Array.from({ length: n }, (_, i) => ({ code: `SYN-K${String(i + 1).padStart(3, "0")}`, seed: 5000 + i, days, ecgs: i % 3 }));
+  return Array.from({ length: n }, (_, i) => ({
+    code: `SYN-K${String(i + 1).padStart(3, "0")}`,
+    seed: 5000 + i,
+    days,
+    ecgs: i % 3,
+    ...(i % 5 === 2 ? { skipDays: [0, 3] } : {}),
+    ...(i === 3 ? { endDaysAgo: 3 } : {}),
+  }));
 }
 
 const MIN = 60_000;
@@ -109,8 +125,9 @@ export function fillGimaDb(db: DatabaseSync, participants: GimaParticipantSpec[]
     for (let d = p.days - 1; d >= 0; d--) {
       const day = new Date(end.getFullYear(), end.getMonth(), end.getDate() - d).getTime();
       const until = Math.min(day + DAY, endMs);
-      // heart rate and blood pressure, measured together about every 18 minutes
-      for (let t = day + Math.floor(between(0, 18)) * MIN; t < until; t += Math.round(between(14, 22)) * MIN + Math.floor(between(0, 60_000))) {
+      // heart rate and blood pressure, measured together about every 18 minutes (not on the skipped days)
+      const spot = p.skipDays?.includes(d) ? until : day + Math.floor(between(0, 18)) * MIN;
+      for (let t = spot; t < until; t += Math.round(between(14, 22)) * MIN + Math.floor(between(0, 60_000))) {
         const h = new Date(t).getHours();
         const awake = h >= 7 && h < 23;
         rows.GIMA_HEART_RATE_SAMPLE.push({ TIMESTAMP: t, ...ids, HEART_RATE: Math.round(restHr + (awake ? between(5, 35) : between(-6, 4))) });

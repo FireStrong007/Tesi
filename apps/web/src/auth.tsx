@@ -16,6 +16,8 @@ export interface Me {
     participantCode?: string | null;
     /** participants: ok, «da verificare» or «da ricreare» (no data) */
     link?: "ok" | "review" | "recreate";
+    /** administrators: «gestione account» and «monitoraggio» (HeartBridge only), apart */
+    permissions?: { accounts: boolean; monitor: boolean };
   };
   csrfToken: string;
   app: { id: "vitabridge" | "heartbridge"; label: string };

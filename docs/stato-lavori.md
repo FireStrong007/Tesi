@@ -37,7 +37,7 @@ Il riferimento per il lavoro è `docs/piano-multiutente.md`. Questo file dice a 
   - Password con `scrypt`; cookie `HttpOnly`/`SameSite=Strict`; CSRF; controllo di `Origin` (`PUBLIC_ORIGIN`).
   - Limite ai tentativi di accesso per nome utente e per IP (`TRUST_PROXY` per l'IP dietro un proxy).
   - Sessioni che scadono per inattività: 30 giorni per i partecipanti, 8 ore per gli amministratori.
-- **Isolamento:** un solo modulo legge i dati sanitari, sempre del partecipante della sessione. L'amministratore vede solo codici, dispositivi e date.
+- **Isolamento:** un solo modulo legge i dati sanitari, sempre del partecipante della sessione. La gestione degli account mostra solo codici, dispositivi e date. In HeartBridge, chi ha il permesso di monitoraggio vede i riassunti giornalieri di pressione e battito di tutti i partecipanti (sezione «Monitoraggio»), mai le righe.
 - **Amministratori solo da riga di comando sul server**, mai dal web:
   - `npm run admin:create -- <nome>` crea un amministratore;
   - `npm run admin:reset-password -- <nome>` dà una nuova password temporanea a qualsiasi account (serve anche a recuperare un amministratore);
@@ -254,6 +254,48 @@ Il riferimento per il lavoro è `docs/piano-multiutente.md`. Questo file dice a 
 - **VitaBridge:** confrontando l'SVG con l'ultimo commit, passi, calorie, stress e «Attività e sonno» sono identici. Battito, respirazione e Body Battery hanno le stesse linee dei dati: cambiano solo fascia, bordi ed etichetta. Cambiano come richiesto la SpO2 del giorno e il grafico delle fasi.
 - **Prova nel browser:** HeartBridge 124 verifiche su 14 notti, VitaBridge 152 su 13, 390 px e desktop, tutte passate. Rifatta anche la prova delle date e dei riquadri.
 
+### Monitoraggio di pressione e battito (HeartBridge, 30 novembre)
+- **Cambio di regola:** finora l'amministratore non vedeva nessun dato sanitario. In HeartBridge chi ha il permesso di **monitoraggio** vede pressione e battito giornalieri di tutti i partecipanti, come riassunti. VitaBridge non cambia.
+  - **Da confermare con il professore:** il consenso dei partecipanti a questa consultazione.
+- **Permessi separati** nel database degli account (migrazione 4: `perm_accounts`, `perm_monitor`):
+  - «gestione account»: le funzioni di prima (partecipanti, account, registro);
+  - «monitoraggio»: solo in HeartBridge.
+
+  Oggi gli amministratori di HeartBridge li hanno entrambi: quelli già esistenti li ricevono con la migrazione, il primo da `.env` e quelli nuovi per impostazione predefinita. `npm run admin:create -- <nome> --permessi gestione,monitoraggio` sceglie i permessi; VitaBridge rifiuta «monitoraggio». Un account con il solo monitoraggio vede Monitoraggio e lo stato dei dati, non gli account né il registro.
+- **Endpoint:** `GET /api/monitor/daily?day=AAAA-MM-GG`, con il giorno in Europe/Rome; senza `day` vale oggi.
+  - Esiste solo in HeartBridge (404 in VitaBridge).
+  - 401 senza accesso, 403 per i partecipanti e per gli amministratori senza il permesso.
+  - Per ogni partecipante restituisce solo:
+    - il codice;
+    - pressione: ultima misura del giorno con l'orario, media del giorno con il numero di misure, media dei 7 giorni fino al giorno scelto con il numero di giorni con misure;
+    - battito: medio, minimo e massimo del giorno, media dei 7 giorni con i giorni con misure;
+    - l'ultimo caricamento dal telefono (`device`).
+- **Calcolo** in `packages/core/src/monitor.ts`:
+  - sulle viste dell'adattatore Gima: `blood_pressure_sample` e `heart_rate_sample`, le stesse righe del battito di `activity_sample`;
+  - con il filtro `GIMA_VALID` (0 = non misurato);
+  - la media dei 7 giorni è la media delle medie giornaliere: un giorno con molte misure non pesa più degli altri;
+  - il server collega la copia dei dati in sola lettura a un database in memoria, come il confronto, e tiene i risultati per copia e giorno.
+- **Registro:** ogni consultazione scrive `monitor_viewed` con chi, quando e quale giorno. Le richieste della stessa persona per lo stesso giorno entro 5 minuti dalla riga registrata non ne aggiungono altre.
+- **Area amministratore:**
+  - menu Monitoraggio, Partecipanti e account, Registro, con il ruolo sotto il nome («Amministratore · medico»);
+  - lo stato dei dati è la scritta in fondo al menu, «Dati aggiornati alle 11:05», con i dettagli a un clic; se l'ultimo aggiornamento non è riuscito, la scritta è nel colore d'errore;
+  - sul telefono c'è la barra Monitoraggio, Account, Registro e Dati.
+- **Pagina Monitoraggio:**
+  - giorno con le frecce, ricerca per codice, conteggio «N partecipanti · M con dati oggi», la riga sul registro;
+  - su computer una tabella con i gruppi Pressione e Battito e l'ordinamento (i valori mancanti sempre in fondo); sul telefono una scheda per partecipante;
+  - nessuna soglia, nessun colore d'allarme, righe non cliccabili;
+  - mentre arriva il giorno scelto c'è solo l'attesa, mai i valori del giorno prima.
+- **Pressione degli ECG:** nei dati reali alcuni ECG hanno una pressione che non compare in `GIMA_BLOOD_PRESSURE_SAMPLE`: sono misure distinte, con valori diversi da quelle vicine nella tabella. Il monitoraggio usa solo la tabella della pressione, come deciso; se includere anche quelle degli ECG è da decidere.
+- **Dati sintetici:** nella coorte Gima uno su cinque non ha misure oggi e tre giorni fa, e il quarto ha gli ultimi dati di tre giorni fa. SYN-H04 non ha pressione, SYN-H05 non ha dati, SYN-H06 li ha di 30 giorni fa.
+- **Test:**
+  - permessi: 401, 403 per partecipante e senza permesso, 404 in VitaBridge; `admin:create --permessi`; la migrazione degli amministratori esistenti;
+  - la risposta ha solo i campi previsti;
+  - calcoli su righe scritte a mano, anche con il fuso di New York e attraverso il cambio d'ora;
+  - registro e raggruppamento entro 5 minuti;
+  - ordinamento ed etichette della pagina.
+- **Prova nel browser:** sui dati sintetici e sui dati reali (solo sul PC), 390 px e desktop, chiaro e scuro, tutte le verifiche passate, console pulita.
+- **Proposta da discutere:** una pagina di dettaglio per partecipante (oggi le righe non sono cliccabili).
+
 ### Dati per lo sviluppo
 - `data/gadgetbridge.db` e `data/GimaDB.db`: copie reali, mai in git, aperte solo in sola lettura.
 - `npm run gen:synthetic` crea `data/synthetic-garmin.db` (8 partecipanti) e `data/synthetic-gima.db` (6), con gli schemi reali e alcune sezioni volutamente vuote. `data/synthetic-gima.db` è stato rigenerato il 26 novembre con `--cohort 100` (106 partecipanti): ECG a 83,33 Hz, notti divise in due segmenti, distanza in metri come i dati veri. Con `-- --cohort N` si aggiungono N partecipanti Garmin con profili diversi (`SYN-C001`…): **servono per provare il confronto**, perché con i soli 8 predefiniti quasi tutti i giorni hanno meno di 5 altri partecipanti. Quello in `data/` oggi ha `--cohort 100`.
@@ -269,6 +311,7 @@ Il riferimento per il lavoro è `docs/piano-multiutente.md`. Questo file dice a 
 - **Driver SQLite del server:** `node:sqlite` invece di `better-sqlite3`, perché npm 12 blocca gli script di installazione che servirebbero a quest'ultimo.
 - **Generatore sintetico Garmin:** riusa generatore demo e `fit-to-server`, così i dati finti hanno le stesse particolarità di Gadgetbridge.
 - **Amministratori:** creazione e recupero solo con i comandi sul server, nessuna procedura di recupero dal web.
+- **Monitoraggio (30 novembre):** in HeartBridge chi ha il permesso «monitoraggio» vede pressione e battito giornalieri di tutti i partecipanti, come riassunti, ogni accesso nel registro. Il permesso è separato da «gestione account»; oggi gli amministratori di HeartBridge li hanno entrambi. Media dei 7 giorni = media delle medie giornaliere. Solo la tabella della pressione, non le pressioni degli ECG. VitaBridge non cambia.
 - **Obiettivi** sul server (`/api/me/settings`), **«Confronta» nascosto** fino alla Fase 4 (24 novembre).
 - **Distanza (regola B, 25 novembre):** si stima solo dove i passi non hanno nessuna distanza misurata dopo di loro nello stesso giorno: passi × passo medio della persona. Il passo medio si calcola dai suoi minuti coperti dalla distanza, se sono almeno 60 minuti e 1.000 passi; altrimenti vale il **valore predefinito di 75 cm**. Nell'interfaccia è indicata come «stimata» o «in parte stimata». È la stessa regola per tutti, anche nel confronto, perché sta nelle query di core.
 - **Sincronizzazione:** finestra di 3 giorni per tabella e per dispositivo, conteggi confrontati a ogni sincronizzazione (24 novembre).

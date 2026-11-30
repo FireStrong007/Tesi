@@ -25,7 +25,7 @@ describe("administrator commands on the server", () => {
 
     const c = s.client();
     const login = await c.login("seconda.admin", r.password!);
-    expect(login.body.account).toEqual({ username: "seconda.admin", role: "admin", mustChangePassword: true });
+    expect(login.body.account).toEqual({ username: "seconda.admin", role: "admin", mustChangePassword: true, permissions: { accounts: true, monitor: false } });
     expect((await c.get("/api/admin/participants")).body).toMatchObject({ code: "password_change_required" });
     await c.post("/api/auth/password", { currentPassword: r.password, newPassword: "Una-password-nuova" });
     expect((await c.get("/api/admin/participants")).status).toBe(200);

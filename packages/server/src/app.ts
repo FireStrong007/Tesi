@@ -5,7 +5,10 @@
  *    account);
  *  - before any data, the account's id and code must still go together in the data copy in use
  *    (auth/link.ts): otherwise no data, the account is «da verificare» and the audit log says so;
- *  - administrators never get health data, participants never get the administration;
+ *  - participants never get the administration nor another participant's data; administrators get
+ *    no participant's rows: the account management («gestione account») shows codes and devices,
+ *    and in HeartBridge only the monitoring («monitoraggio», a permission of its own) shows each
+ *    participant's daily blood pressure and heart rate as summaries, every request in the audit log;
  *  - requests that change something need the same Origin as PUBLIC_ORIGIN and, once logged in,
  *    the session's CSRF token in X-CSRF-Token;
  *  - error answers are short Italian messages: never a password, token, cookie or stack trace.
@@ -18,15 +21,16 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { DATASETS } from "@bridge/core/datasets";
 import { COMPARE_METRICS, type CompareMetric } from "@bridge/core/comparison/types";
 import { checkGoals } from "@bridge/core/goals";
-import { STUDY_TIME_ZONE } from "@bridge/core/time-zone";
+import { STUDY_TIME_ZONE, dayKey, fromDayKey } from "@bridge/core/time-zone";
 import type { Config } from "./config";
 import { NoDataError, type DataSnapshot, type DataSource } from "./data-source";
 import type { LoginLimiter } from "./auth/limiter";
 import { dummyHash, hashPassword, passwordProblem, temporaryPassword, verifyPassword } from "./auth/passwords";
 import { LINK_MESSAGES, checkLink, enforceLink, linkView, type Link } from "./auth/link";
-import { USERNAME_RE, normalizeUsername, sameToken, type Account, type AuthStore, type Role, type Session } from "./auth/store";
+import { USERNAME_RE, defaultPermissions, normalizeUsername, permissionsIn, sameToken, type Account, type AuthStore, type Permission, type Role, type Session } from "./auth/store";
 import type { ComparisonService } from "./comparison/service";
 import type { Logger } from "./log";
+import { MonitorService } from "./monitor";
 import { BadRequest, countsOf, devicesOf, participantCode, participantsOverview, readRows, tableInfos } from "./participant-data";
 
 export interface AppDeps {
@@ -37,6 +41,8 @@ export interface AppDeps {
   log: Logger;
   /** the comparison with the other participants (absent: the endpoints answer 503) */
   comparison?: ComparisonService;
+  /** HeartBridge's monitoring (made here when absent; VitaBridge has none) */
+  monitor?: MonitorService;
   now?: () => number;
 }
 
@@ -61,12 +67,13 @@ class HttpError extends Error {
 }
 
 // participantId and participantCode: the participant's own (their rows carry the id in USER_ID; never
-// taken back from the client); link: whether the account may show data now (auth/link.ts)
-const publicAccount = (a: Account, link: "ok" | "review" | "recreate") => ({
+// taken back from the client); link: whether the account may show data now (auth/link.ts);
+// permissions: an administrator's, what the app shows
+const publicAccount = (app: string, a: Account, link: "ok" | "review" | "recreate") => ({
   username: a.username,
   role: a.role,
   mustChangePassword: a.mustChangePassword,
-  ...(a.role === "participant" ? { participantId: a.participantId, participantCode: a.participantCode, link } : {}),
+  ...(a.role === "participant" ? { participantId: a.participantId, participantCode: a.participantCode, link } : { permissions: permissionsIn(app, a) }),
 });
 
 /**
@@ -191,6 +198,16 @@ export function createApp(deps: AppDeps) {
       if (s.account.role !== role) throw new HttpError(403, "Non hai accesso a questa sezione.", "forbidden");
       return next();
     };
+  /** an administrator with this permission (in this app) */
+  const requirePermission =
+    (p: Permission): MiddlewareHandler<Env> =>
+    async (c, next) => {
+      const s = c.get("session");
+      if (!s) throw new HttpError(401, "Accesso richiesto.", "unauthenticated");
+      if (s.account.mustChangePassword) throw new HttpError(403, "Devi prima cambiare la password.", "password_change_required");
+      if (s.account.role !== "admin" || !permissionsIn(config.app, s.account)[p]) throw new HttpError(403, "Non hai accesso a questa sezione.", "forbidden");
+      return next();
+    };
   const session = (c: C) => c.get("session")!;
 
   /** the account's link to the data copy in use, kept up to date; without a copy yet, the stored state */
@@ -211,7 +228,7 @@ export function createApp(deps: AppDeps) {
   // the data source, as a short fingerprint: the browser's copy belongs to it (another source wipes it)
   const source = config.source.fingerprint.slice(0, 16);
   const me = (c: C, s: { account: Account; csrfToken: string }) =>
-    c.json({ account: publicAccount(s.account, linkNow(s.account)), csrfToken: s.csrfToken, app: { id: ds.app, label: ds.label }, study, source });
+    c.json({ account: publicAccount(config.app, s.account, linkNow(s.account)), csrfToken: s.csrfToken, app: { id: ds.app, label: ds.label }, study, source });
 
   app.post("/api/auth/login", async (c) => {
     const b = await body<{ username: string; password: string }>(c);
@@ -400,9 +417,10 @@ export function createApp(deps: AppDeps) {
     return c.json({ updated: r.updated, dataTakenAt: st.takenAt, ...(r.error ? { warning: "Non è stato possibile scaricare dati più recenti: sono mostrati gli ultimi disponibili." } : {}) });
   });
 
-  // ------------------------------------------------------------ administration (no health data)
+  // ------------------------------------------------------------ administration: accounts (no health data)
 
-  const admin = requireRole("admin");
+  // «gestione account»: participants (codes and devices), their accounts, the audit log
+  const admin = requirePermission("accounts");
 
   // every participant account checked against the copy in use (and kept up to date): each one is
   // shown next to the participant with its code; the others (code gone, «da ricreare») apart
@@ -508,7 +526,8 @@ export function createApp(deps: AppDeps) {
 
   app.get("/api/admin/audit", admin, (c) => c.json({ entries: auth.auditLog(200) }));
 
-  app.get("/api/admin/status", admin, (c) => {
+  // the data copy's state: any administrator (the menu shows it to everyone)
+  app.get("/api/admin/status", requireRole("admin"), (c) => {
     const accounts = auth.list();
     return c.json({
       app: { id: ds.app, label: ds.label },
@@ -524,6 +543,26 @@ export function createApp(deps: AppDeps) {
       source: config.source.description,
     });
   });
+
+  // ------------------------------------------------------------ HeartBridge: monitoring
+
+  // «monitoraggio»: every participant's blood pressure and heart rate of one day, as summaries only
+  // (core/monitor.ts), never the rows; each request in the audit log (grouped: recordMonitorView).
+  // VitaBridge has no such route (404).
+  if (config.app === "heartbridge") {
+    const monitor = deps.monitor ?? new MonitorService(ds);
+    app.get("/api/monitor/daily", requirePermission("monitor"), async (c) => {
+      const q = c.req.query("day");
+      const key = q ?? dayKey(now() / 1000);
+      // a real day of the calendar, written as AAAA-MM-GG
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(key) || dayKey(fromDayKey(key)) !== key) throw new HttpError(400, "Giorno non valido: usa AAAA-MM-GG.", "bad_day");
+      const snap = snapshot();
+      const participants = await monitor.daily(snap, key, fromDayKey(key));
+      const a = session(c).account;
+      auth.recordMonitorView({ id: a.id, username: a.username }, key);
+      return c.json({ day: key, dataTakenAt: snap.takenAt, participants });
+    });
+  }
 
   // ------------------------------------------------------------ errors
 
@@ -550,7 +589,7 @@ export async function ensureFirstAdmin(auth: AuthStore, config: Config, log: Log
   if (!USERNAME_RE.test(username)) throw new Error("ADMIN_USERNAME: 3–40 caratteri tra lettere minuscole, cifre, punto, trattino e trattino basso");
   const problem = passwordProblem(config.admin.password, username);
   if (problem) throw new Error(`ADMIN_PASSWORD: ${problem}`);
-  // chosen by whoever configures the server: no forced change
-  auth.create({ username, passwordHash: await hashPassword(config.admin.password), role: "admin", participant: null, mustChangePassword: false });
+  // chosen by whoever configures the server: no forced change; every permission of the app
+  auth.create({ username, passwordHash: await hashPassword(config.admin.password), role: "admin", participant: null, mustChangePassword: false, permissions: defaultPermissions(config.app) });
   log.info("Primo amministratore creato", { username });
 }

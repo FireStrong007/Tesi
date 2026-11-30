@@ -52,6 +52,11 @@ const since = (from: number | null, col = "TIMESTAMP") => (from == null ? "" : `
 const SLOTS = 6;
 const part = (col: string) => `CASE WHEN ${col} >= 0 THEN ${col} * (k + 1) / ${SLOTS} - ${col} * k / ${SLOTS} END`;
 
+/** the valid heart rate measurements, in seconds: in activity_sample and in the monitoring (monitor.ts) */
+const heartRateRows = (from: number | null) => `
+SELECT DEVICE_ID AS device_id, USER_ID AS user_id, TIMESTAMP / 1000 AS timestamp, HEART_RATE AS heart_rate
+FROM GIMA_HEART_RATE_SAMPLE WHERE ${GIMA_VALID.heartRate}${since(from)}`;
+
 const ACTIVITY: LocalView = {
   name: "activity_sample",
   select: (from) => `
@@ -60,9 +65,11 @@ SELECT DEVICE_ID AS device_id, USER_ID AS user_id, TIMESTAMP / 1000 + k * 300 AS
 FROM GIMA_ACTIVITY_SAMPLE, (${Array.from({ length: SLOTS }, (_, k) => `SELECT ${k} AS k`).join(" UNION ALL ")})
 WHERE 1${since(from)}
 UNION ALL
-SELECT DEVICE_ID, USER_ID, TIMESTAMP / 1000, NULL, NULL, NULL, NULL, NULL, HEART_RATE, 0
-FROM GIMA_HEART_RATE_SAMPLE WHERE ${GIMA_VALID.heartRate}${since(from)}`,
+SELECT device_id, user_id, timestamp, NULL, NULL, NULL, NULL, NULL, heart_rate, 0 FROM (${heartRateRows(from)})`,
 };
+
+/** the heart rate alone (activity_sample's heart rate rows), for HeartBridge's monitoring */
+export const HEART_RATE_VIEW: LocalView = { name: "heart_rate_sample", select: heartRateRows };
 
 /** stages with their end, and the end of the previous stage of the same watch */
 const STAGES = `

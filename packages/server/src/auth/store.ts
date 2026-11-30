@@ -3,7 +3,9 @@
  * (e.g. auth/vitabridge-synthetic-garmin-auth.db): accounts, sessions, the audit log and the data
  * source it belongs to (auth_meta). A participant's account names the participant twice, by
  * participant.id and by participant.name (the code, unique): auth/link.ts checks that the two
- * still go together in the data copy in use.
+ * still go together in the data copy in use. An administrator has permissions, kept apart so that
+ * they can go to different people: «gestione account» (accounts) and, in HeartBridge only,
+ * «monitoraggio» (monitor: every participant's daily blood pressure and heart rate).
  * Schema changes: append to MIGRATIONS, never edit an old entry (PRAGMA user_version).
  */
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
@@ -13,6 +15,13 @@ import { DatabaseSync } from "node:sqlite";
 import { DEFAULT_GOALS, checkGoals, type Goals } from "@bridge/core/goals";
 
 export type Role = "participant" | "admin";
+
+/** an administrator's permissions: accounts = «gestione account», monitor = «monitoraggio» (HeartBridge) */
+export type Permission = "accounts" | "monitor";
+export type Permissions = Record<Permission, boolean>;
+export const NO_PERMISSIONS: Permissions = { accounts: false, monitor: false };
+/** an app's permissions for a new administrator when none are chosen: everything the app has */
+export const defaultPermissions = (app: string): Permissions => ({ accounts: true, monitor: app === "heartbridge" });
 
 /**
  * ok: id and code go together (as far as the last check knew); review: «da verificare», they did
@@ -30,6 +39,8 @@ export interface Account {
   /** participant.name (the participant's code); null for administrators and old accounts */
   participantCode: string | null;
   linkState: LinkState;
+  /** administrators only; a participant has none */
+  permissions: Permissions;
   mustChangePassword: boolean;
   disabled: boolean;
   createdAt: number;
@@ -44,6 +55,8 @@ interface AccountRow {
   participant_id: number | null;
   participant_code: string | null;
   link_state: LinkState;
+  perm_accounts: number;
+  perm_monitor: number;
   must_change_password: number;
   disabled: number;
   created_at: number;
@@ -63,6 +76,8 @@ export const AUDIT_ACTIONS = [
   "account_relinked",
   // the accounts database accepted another data source (admin-cli accept-source)
   "source_accepted",
+  // HeartBridge: the monitoring of a day looked at (detail: the day); grouped, see recordMonitorView
+  "monitor_viewed",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -165,12 +180,41 @@ export const MIGRATIONS = [
   ALTER TABLE audit_log_new RENAME TO audit_log;
   CREATE INDEX audit_log_at ON audit_log (at);
   CREATE TABLE auth_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);`,
+  // the administrators' permissions, apart («gestione account», «monitoraggio»: HeartBridge only),
+  // and the monitoring in the audit log. The administrators until now manage the accounts; the
+  // monitoring is given to HeartBridge's by the runner (it knows the app, see AuthStore).
+  `ALTER TABLE account ADD COLUMN perm_accounts INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE account ADD COLUMN perm_monitor INTEGER NOT NULL DEFAULT 0;
+  UPDATE account SET perm_accounts = 1 WHERE role = 'admin';
+  CREATE TABLE audit_log_new (
+    id INTEGER PRIMARY KEY,
+    at INTEGER NOT NULL,
+    actor_account_id INTEGER,
+    actor_username TEXT NOT NULL,
+    action TEXT NOT NULL CHECK (action IN ('account_created', 'password_reset', 'account_disabled', 'account_enabled', 'account_flagged', 'account_restored', 'account_relinked', 'source_accepted', 'monitor_viewed')),
+    target_account_id INTEGER,
+    target_username TEXT,
+    participant_id INTEGER,
+    participant_code TEXT,
+    detail TEXT
+  );
+  INSERT INTO audit_log_new SELECT * FROM audit_log;
+  DROP TABLE audit_log;
+  ALTER TABLE audit_log_new RENAME TO audit_log;
+  CREATE INDEX audit_log_at ON audit_log (at);
+  CREATE INDEX audit_log_actor_action ON audit_log (actor_account_id, action, at);`,
 ];
+
+/** the migration that brought the permissions (index in MIGRATIONS + 1) */
+const PERMISSIONS_VERSION = 4;
 
 /** who does what the server does by itself (flagging and restoring accounts) in the audit log */
 export const SYSTEM_ACTOR = { id: null, username: "sistema" } as const;
 
 export class SourceMismatchError extends Error {}
+
+/** what an account may do in this app: the monitoring exists only in HeartBridge */
+export const permissionsIn = (app: string, a: Account): Permissions => ({ accounts: a.permissions.accounts, monitor: app === "heartbridge" && a.permissions.monitor });
 
 /** lower case, no spaces around, Unicode NFC */
 export const normalizeUsername = (u: string) => u.normalize("NFC").trim().toLowerCase();
@@ -184,6 +228,7 @@ const toAccount = (r: AccountRow): Account => ({
   participantId: r.participant_id,
   participantCode: r.participant_code,
   linkState: r.link_state,
+  permissions: r.role === "admin" ? { accounts: !!r.perm_accounts, monitor: !!r.perm_monitor } : { ...NO_PERMISSIONS },
   mustChangePassword: !!r.must_change_password,
   disabled: !!r.disabled,
   createdAt: r.created_at,
@@ -193,10 +238,15 @@ const toAccount = (r: AccountRow): Account => ({
 export class AuthStore {
   readonly db: DatabaseSync;
 
+  /**
+   * `opts.app`: the app this accounts database serves. When the permissions arrive (migration 4),
+   * HeartBridge's administrators until then get the monitoring too; VitaBridge has no monitoring.
+   */
   constructor(
     path: string,
     private idleMs: Record<Role, number>,
     private now: () => number = Date.now,
+    opts: { app?: string } = {},
   ) {
     if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
     this.db = new DatabaseSync(path);
@@ -210,6 +260,7 @@ export class AuthStore {
       try {
         this.db.exec(MIGRATIONS[v]);
         if (this.db.prepare("PRAGMA foreign_key_check").all().length) throw new Error(`Migrazione ${v + 1} del database degli account: riferimenti non validi`);
+        if (v + 1 === PERMISSIONS_VERSION && opts.app === "heartbridge") this.db.exec("UPDATE account SET perm_monitor = 1 WHERE role = 'admin'");
         this.db.exec(`PRAGMA user_version = ${v + 1}`);
         this.db.exec("COMMIT");
       } catch (e) {
@@ -282,10 +333,14 @@ export class AuthStore {
     return (this.db.prepare("SELECT count(*) AS n FROM account WHERE role = 'admin'").get() as { n: number }).n;
   }
 
-  create(a: { username: string; passwordHash: string; role: Role; participant: { id: number; code: string } | null; mustChangePassword: boolean }): Account {
+  /** `permissions`: an administrator's (a participant never has any) */
+  create(a: { username: string; passwordHash: string; role: Role; participant: { id: number; code: string } | null; mustChangePassword: boolean; permissions?: Permissions }): Account {
+    const perm = a.role === "admin" ? (a.permissions ?? NO_PERMISSIONS) : NO_PERMISSIONS;
     const r = this.db
-      .prepare("INSERT INTO account (username, password_hash, role, participant_id, participant_code, must_change_password, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
-      .run(normalizeUsername(a.username), a.passwordHash, a.role, a.participant?.id ?? null, a.participant?.code ?? null, a.mustChangePassword ? 1 : 0, this.now());
+      .prepare(
+        "INSERT INTO account (username, password_hash, role, participant_id, participant_code, perm_accounts, perm_monitor, must_change_password, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      )
+      .run(normalizeUsername(a.username), a.passwordHash, a.role, a.participant?.id ?? null, a.participant?.code ?? null, perm.accounts ? 1 : 0, perm.monitor ? 1 : 0, a.mustChangePassword ? 1 : 0, this.now());
     return this.get(Number(r.lastInsertRowid))!;
   }
 
@@ -390,6 +445,21 @@ export class AuthStore {
         "INSERT INTO audit_log (at, actor_account_id, actor_username, action, target_account_id, target_username, participant_id, participant_code, detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
       )
       .run(this.now(), actor.id, actor.username, action, target?.id ?? null, target?.username ?? null, target?.participantId ?? null, target?.participantCode ?? null, detail);
+  }
+
+  /**
+   * The monitoring of `day` looked at by `actor`: in the audit log, but once in `windowMs` for the
+   * same person and day (opening the page, changing day back and forth, reloading do not fill the
+   * log). Returns whether a line was written.
+   */
+  recordMonitorView(actor: { id: number; username: string }, day: string, windowMs = 5 * 60_000): boolean {
+    const detail = `giorno ${day}`;
+    const last = this.db
+      .prepare("SELECT at FROM audit_log WHERE actor_account_id = ? AND action = 'monitor_viewed' AND detail = ? ORDER BY at DESC LIMIT 1")
+      .get(actor.id, detail) as { at: number } | undefined;
+    if (last && this.now() - last.at < windowMs) return false;
+    this.audit(actor, "monitor_viewed", null, detail);
+    return true;
   }
 
   auditLog(limit = 200): AuditEntry[] {

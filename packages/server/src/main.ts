@@ -36,7 +36,7 @@ const log = createLogger({ secrets: configSecrets(config) });
 setValidDayHours(config.validDayHours);
 log.info("Avvio", describeConfig(config));
 
-const auth = new AuthStore(config.authDb, config.sessionIdleMs);
+const auth = new AuthStore(config.authDb, config.sessionIdleMs, Date.now, { app: config.app });
 // the accounts belong to one data source: another one is refused (npm run admin:accept-source)
 try {
   auth.bindSource(config.source);

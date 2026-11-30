@@ -12,7 +12,7 @@ describe("first administrator", () => {
     const s = await testServer({ dir });
     const r = await s.client().login("ADMIN ", ADMIN.password); // username: no case, no spaces around
     expect(r.status).toBe(200);
-    expect(r.body.account).toEqual({ username: "admin", role: "admin", mustChangePassword: false });
+    expect(r.body.account).toEqual({ username: "admin", role: "admin", mustChangePassword: false, permissions: { accounts: true, monitor: false } });
     // a second start does not create another one nor change the password
     await ensureFirstAdmin(s.auth, { ...s.config, admin: { username: "altro", password: "Un'altra-password" } }, createLogger({ sink: () => {} }));
     expect(s.auth.countAdmins()).toBe(1);
