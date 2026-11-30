@@ -74,7 +74,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
         {children}
       </div>
-      <nav className="bg-card/95 pb-safe fixed inset-x-0 bottom-0 z-40 border-t backdrop-blur md:hidden" aria-label="Sezioni">
+      <nav className="bg-card/95 pb-safe fixed inset-x-0 bottom-0 z-40 border-t backdrop-blur md:hidden" aria-label="Sezioni (barra)">
         {/* a fixed height: --bottom-nav in index.css is this plus the border and the safe area */}
         <div className="grid h-16 grid-cols-4">
           {NAV.map((n) => {
