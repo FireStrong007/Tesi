@@ -34,6 +34,7 @@ import { fmtDateTime, fmtDayMonth, fmtTime } from "@bridge/core/format";
 import { startOfDay } from "@bridge/core/time-zone";
 import { useAuth, useMe } from "@/auth";
 import { PageBody, PageHeader } from "@/components/page";
+import { SourceLink } from "@/components/source-link";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -665,6 +666,7 @@ export function AdminApp() {
           <button onClick={() => void logout()} className="hover:text-foreground flex items-center gap-2 font-medium">
             <LogOutIcon className="size-3.5" /> Esci ({me.account.username})
           </button>
+          <SourceLink />
         </div>
       </aside>
 
@@ -698,6 +700,7 @@ export function AdminApp() {
                   </Button>
                 </CardContent>
               </Card>
+              <SourceLink className="text-muted-foreground px-1 text-sm" />
             </PageBody>
           </>
         ) : current ? (

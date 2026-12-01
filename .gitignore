@@ -10,3 +10,7 @@ data/
 # packages/server/src/auth/ is source code); *.db above covers database files anywhere
 /auth/
 /backup/
+# production configuration and Docker secrets (only the examples and the readme are in git)
+/deploy/*.env
+/deploy/secrets/*
+!/deploy/secrets/LEGGIMI.md

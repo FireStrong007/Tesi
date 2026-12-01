@@ -1,0 +1,55 @@
+# Prova in locale dell'immagine sui database sintetici (mai i dati reali): modalità file, in sola
+# lettura, senza proxy. Serve una password per l'amministratore di prova:
+#   npm run gen:synthetic
+#   PROVA_ADMIN_PASSWORD=una-password-lunga docker compose -f compose.file.yaml up -d --build
+# Poi http://localhost:8787 (VitaBridge) e http://localhost:8788 (HeartBridge), utente «admin».
+# Per cancellare tutto, account compresi: docker compose -f compose.file.yaml down -v
+name: bridge-prova
+
+x-app: &app
+  build: .
+  image: bridge:latest
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+
+services:
+  vitabridge:
+    <<: *app
+    environment:
+      APP: vitabridge
+      PORT: "8787"
+      DATA_MODE: file
+      DATA_FILE: /data/synthetic-garmin.db
+      PUBLIC_ORIGIN: http://localhost:8787
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD: ${PROVA_ADMIN_PASSWORD:?imposta PROVA_ADMIN_PASSWORD (almeno 10 caratteri)}
+    ports:
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - ./data/synthetic-garmin.db:/data/synthetic-garmin.db:ro
+      - vitabridge-auth:/app/auth
+
+  heartbridge:
+    <<: *app
+    environment:
+      APP: heartbridge
+      PORT: "8788"
+      DATA_MODE: file
+      DATA_FILE: /data/synthetic-gima.db
+      PUBLIC_ORIGIN: http://localhost:8788
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD: ${PROVA_ADMIN_PASSWORD:?imposta PROVA_ADMIN_PASSWORD (almeno 10 caratteri)}
+    ports:
+      - "127.0.0.1:8788:8788"
+    volumes:
+      - ./data/synthetic-gima.db:/data/synthetic-gima.db:ro
+      - heartbridge-auth:/app/auth
+
+volumes:
+  vitabridge-auth:
+  heartbridge-auth:

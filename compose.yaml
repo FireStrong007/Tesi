@@ -1,0 +1,67 @@
+# Produzione: le due app, ognuna con le sue variabili e i suoi volumi.
+#   1. cp deploy/vitabridge.env.example deploy/vitabridge.env  (e heartbridge), poi compilali;
+#   2. le password del backup in deploy/secrets/ (vedi deploy/secrets/LEGGIMI.md);
+#   3. docker compose up -d --build
+# Le porte sono aperte solo su 127.0.0.1: davanti va un proxy HTTPS (README, «Pubblicazione con Docker»).
+name: bridge
+
+x-app: &app
+  build: .
+  image: bridge:latest
+  restart: unless-stopped
+  # il file system del container è in sola lettura: si scrive solo nei volumi e in /tmp
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  stop_grace_period: 20s
+
+services:
+  vitabridge:
+    <<: *app
+    env_file: deploy/vitabridge.env
+    environment:
+      APP: vitabridge
+      PORT: "8787"
+      DATA_MODE: backup
+      BACKUP_PASSWORD_FILE: /run/secrets/vitabridge_backup_password
+    secrets:
+      - vitabridge_backup_password
+    ports:
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - vitabridge-auth:/app/auth
+      - vitabridge-backup:/app/backup
+
+  heartbridge:
+    <<: *app
+    env_file: deploy/heartbridge.env
+    environment:
+      APP: heartbridge
+      PORT: "8788"
+      DATA_MODE: backup
+      BACKUP_PASSWORD_FILE: /run/secrets/heartbridge_backup_password
+    secrets:
+      - heartbridge_backup_password
+    ports:
+      - "127.0.0.1:8788:8788"
+    volumes:
+      - heartbridge-auth:/app/auth
+      - heartbridge-backup:/app/backup
+
+secrets:
+  vitabridge_backup_password:
+    file: deploy/secrets/vitabridge-backup-password.txt
+  heartbridge_backup_password:
+    file: deploy/secrets/heartbridge-backup-password.txt
+
+volumes:
+  # gli account, le sessioni e il registro: da salvare con un backup periodico
+  vitabridge-auth:
+  heartbridge-auth:
+  # le copie scaricate dei dati: si possono perdere, il server le riscarica
+  vitabridge-backup:
+  heartbridge-backup:

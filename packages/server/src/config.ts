@@ -4,10 +4,12 @@
  * them; describeConfig gives a summary without them.
  */
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { basename, extname, isAbsolute, resolve } from "node:path";
 import { DATASETS, isAppId, type AppId } from "@bridge/core/datasets";
 import { MIN_USERS } from "@bridge/core/comparison/aggregate";
 import { DEFAULT_VALID_DAY_HOURS } from "@bridge/core/metrics";
+import { DEFAULT_SOURCE_URL } from "@bridge/core/project";
 
 export type DataConfig =
   | { mode: "file"; file: string }
@@ -61,6 +63,10 @@ export interface Config {
   validDayHours: number;
   /** fewest other participants with data for any comparison aggregate (at least 5) */
   compareMinParticipants: number;
+  /** the built web app served next to the API (apps/web/dist or dist-heartbridge); null: API only */
+  webDir: string | null;
+  /** where the source code of the running version is (AGPL-3.0): the app links to it */
+  sourceUrl: string;
 }
 
 export class ConfigError extends Error {}
@@ -84,6 +90,26 @@ const required = (env: NodeJS.ProcessEnv, key: string) => {
   if (!v) throw new ConfigError(`Manca la variabile ${key}`);
   return v;
 };
+
+/**
+ * A secret from KEY or from the file named by KEY_FILE (Docker secrets: the value is not in the
+ * container's environment). Only the final line break of the file is dropped. Never both.
+ */
+function secret(env: NodeJS.ProcessEnv, key: string, baseDir: string): string | undefined {
+  const file = env[`${key}_FILE`]?.trim();
+  if (!file) return env[key] || undefined;
+  if (env[key]) throw new ConfigError(`Imposta ${key} oppure ${key}_FILE, non tutte e due`);
+  const path = isAbsolute(file) ? file : resolve(baseDir, file);
+  let value: string;
+  try {
+    value = readFileSync(path, "utf8").replace(/\r?\n$/, "");
+  } catch {
+    // the path only: never what the file holds
+    throw new ConfigError(`${key}_FILE: non riesco a leggere il file ${path}`);
+  }
+  if (!value) throw new ConfigError(`${key}_FILE: il file ${path} è vuoto`);
+  return value;
+}
 
 /** Reads the configuration; relative paths are resolved against `baseDir`. */
 export function loadConfig(env: NodeJS.ProcessEnv, baseDir = process.cwd()): Config {
@@ -114,7 +140,7 @@ export function loadConfig(env: NodeJS.ProcessEnv, baseDir = process.cwd()): Con
       mode: "backup",
       url: where.location,
       username: required(env, "BACKUP_USERNAME"),
-      password: required(env, "BACKUP_PASSWORD"),
+      password: secret(env, "BACKUP_PASSWORD", baseDir) ?? required(env, "BACKUP_PASSWORD"),
       dir: path(env.BACKUP_DIR?.trim() || `backup/${app}`),
       intervalMin: num(env, "BACKUP_INTERVAL_MIN", 60, 1),
       minAgeMin: num(env, "SYNC_REFRESH_MIN_AGE_MIN", 5, 0),
@@ -123,8 +149,15 @@ export function loadConfig(env: NodeJS.ProcessEnv, baseDir = process.cwd()): Con
   }
 
   const adminUser = env.ADMIN_USERNAME?.trim();
-  const adminPassword = env.ADMIN_PASSWORD;
-  if (!!adminUser !== !!adminPassword) throw new ConfigError("ADMIN_USERNAME e ADMIN_PASSWORD vanno impostate insieme");
+  const adminPassword = secret(env, "ADMIN_PASSWORD", baseDir);
+  if (!!adminUser !== !!adminPassword) throw new ConfigError("ADMIN_USERNAME e ADMIN_PASSWORD (o ADMIN_PASSWORD_FILE) vanno impostate insieme");
+
+  const sourceUrl = env.SOURCE_URL?.trim() || DEFAULT_SOURCE_URL;
+  try {
+    if (!/^https?:$/.test(new URL(sourceUrl).protocol)) throw new Error();
+  } catch {
+    throw new ConfigError(`SOURCE_URL deve essere un indirizzo http o https (trovato «${sourceUrl}»)`);
+  }
 
   return {
     host: env.HOST?.trim() || (production ? "0.0.0.0" : "127.0.0.1"),
@@ -138,6 +171,8 @@ export function loadConfig(env: NodeJS.ProcessEnv, baseDir = process.cwd()): Con
     login: { maxFailures: num(env, "LOGIN_MAX_FAILURES", 5, 1), windowMs: num(env, "LOGIN_WINDOW_MIN", 15, 1) * 60_000 },
     validDayHours: validDayHours(env),
     compareMinParticipants: compareMin(env),
+    webDir: path(env.WEB_DIR?.trim() || `apps/web/${app === "heartbridge" ? "dist-heartbridge" : "dist"}`),
+    sourceUrl,
   };
 }
 
@@ -230,6 +265,8 @@ export function describeConfig(c: Config) {
     source: c.source.description,
     validDayHours: c.validDayHours,
     compareMinParticipants: c.compareMinParticipants,
+    webDir: c.webDir,
+    sourceUrl: c.sourceUrl,
     sessionIdle: { participantDays: c.sessionIdleMs.participant / 86_400_000, adminHours: c.sessionIdleMs.admin / 3_600_000 },
   };
 }

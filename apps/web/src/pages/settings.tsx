@@ -3,6 +3,8 @@ import { DatabaseIcon, Loader2Icon, RefreshCwIcon, TargetIcon } from "lucide-rea
 import { useApp } from "@/app-context";
 import { AccountCard } from "@/components/account-card";
 import { PageBody, PageHeader } from "@/components/page";
+import { SourceLink } from "@/components/source-link";
+import { BRAND } from "@/brand";
 import { useTheme, type Theme } from "@/components/theme";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -148,6 +150,15 @@ export function SettingsPage() {
           </CardContent>
         </Card>
         <LocalDataCard />
+        <Card className="gap-3">
+          <CardHeader>
+            <CardTitle>Informazioni</CardTitle>
+            <CardDescription>{BRAND.name} è software libero, con licenza AGPL-3.0. Non è un dispositivo medico: i valori sono indicativi.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <SourceLink className="text-sm" />
+          </CardContent>
+        </Card>
       </PageBody>
     </>
   );

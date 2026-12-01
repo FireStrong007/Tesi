@@ -13,6 +13,8 @@
  *    the session's CSRF token in X-CSRF-Token;
  *  - error answers are short Italian messages: never a password, token, cookie or stack trace.
  */
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { getConnInfo } from "@hono/node-server/conninfo";
 import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -32,6 +34,7 @@ import type { ComparisonService } from "./comparison/service";
 import type { Logger } from "./log";
 import { MonitorService } from "./monitor";
 import { BadRequest, countsOf, devicesOf, participantCode, participantsOverview, readRows, tableInfos } from "./participant-data";
+import { serveWebApp } from "./web";
 
 export interface AppDeps {
   config: Config;
@@ -150,6 +153,8 @@ export function createApp(deps: AppDeps) {
     c.header("X-Content-Type-Options", "nosniff");
     c.header("Referrer-Policy", "no-referrer");
     c.header("X-Frame-Options", "DENY");
+    // https only, from the first visit on (the browser remembers it for a year)
+    if (config.publicOrigin.startsWith("https:")) c.header("Strict-Transport-Security", "max-age=31536000");
     if (c.req.path.startsWith("/api/")) c.header("Cache-Control", "no-store");
   });
 
@@ -228,7 +233,7 @@ export function createApp(deps: AppDeps) {
   // the data source, as a short fingerprint: the browser's copy belongs to it (another source wipes it)
   const source = config.source.fingerprint.slice(0, 16);
   const me = (c: C, s: { account: Account; csrfToken: string }) =>
-    c.json({ account: publicAccount(config.app, s.account, linkNow(s.account)), csrfToken: s.csrfToken, app: { id: ds.app, label: ds.label }, study, source });
+    c.json({ account: publicAccount(config.app, s.account, linkNow(s.account)), csrfToken: s.csrfToken, app: { id: ds.app, label: ds.label }, study, source, sourceUrl: config.sourceUrl });
 
   app.post("/api/auth/login", async (c) => {
     const b = await body<{ username: string; password: string }>(c);
@@ -272,10 +277,14 @@ export function createApp(deps: AppDeps) {
     return c.json({ ok: true });
   });
 
+  // for the container's health check and the reverse proxy: the process answers; whether a data
+  // copy is in use yet (nothing else: no counts, no names)
+  app.get("/api/health", (c) => c.json({ status: "ok", app: ds.app, data: data.status().takenAt != null ? "ready" : "waiting" }));
+
   // not logged in is an ordinary answer here (the login screen asks it at every start)
   app.get("/api/auth/me", (c) => {
     const s = c.get("session");
-    return s ? me(c, s) : c.json({ account: null, csrfToken: null, app: { id: ds.app, label: ds.label }, study, source });
+    return s ? me(c, s) : c.json({ account: null, csrfToken: null, app: { id: ds.app, label: ds.label }, study, source, sourceUrl: config.sourceUrl });
   });
 
   app.post("/api/auth/password", requireSession, async (c) => {
@@ -562,6 +571,13 @@ export function createApp(deps: AppDeps) {
       auth.recordMonitorView({ id: a.id, username: a.username }, key);
       return c.json({ day: key, dataTakenAt: snap.takenAt, participants });
     });
+  }
+
+  // ------------------------------------------------------------ the web app (same address as the API)
+
+  if (config.webDir) {
+    if (existsSync(join(config.webDir, "index.html"))) serveWebApp(app, config.webDir);
+    else log.warn("La web app non è compilata: il server risponde solo su /api (npm run build, oppure WEB_DIR)", { webDir: config.webDir });
   }
 
   // ------------------------------------------------------------ errors

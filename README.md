@@ -1,164 +1,283 @@
-# VitaBridge
+# VitaBridge e HeartBridge
 
-Web app responsive (TypeScript + React + shadcn/ui) che sostituisce **Gadgetbridge** per i bracciali Garmin,
-pensata per il **vívosmart 5**. Parla direttamente con il bracciale via **Web Bluetooth** e salva tutto in un
-database **SQLite sul dispositivo** (OPFS del browser): nessun server, nessun cloud, nessun account.
+Due web app che mostrano ai partecipanti di uno studio i dati dei loro dispositivi:
 
-## Avvio
+- **VitaBridge**: bracciali Garmin (vívosmart 5), dati nel formato di Gadgetbridge;
+- **HeartBridge**: smartwatch Gima, con in più ECG e pressione sanguigna.
+
+Sono lo stesso progetto con due configurazioni. I dati arrivano sui server dello studio dai telefoni dei partecipanti, con app di terzi; queste app li **leggono soltanto**, senza mai scrivere sui server dello studio. Ogni partecipante entra con il proprio account e vede solo i propri dati. Gli amministratori creano gli account; in HeartBridge chi ha il permesso di monitoraggio vede anche i riassunti giornalieri di pressione e battito di tutti.
+
+Non sono dispositivi medici: i valori sono indicativi e le valutazioni dell'ECG sono quelle automatiche dell'orologio.
+
+## Come funziona
+
+```
+server dello studio ──GET /admin/backup──▶ copia in sola lettura ──▶ server Node ──/api──▶ browser
+(database SQLite)        (ogni ora)          (verificata)           (account,        (copia dei soli
+                                                                      isolamento)       propri dati)
+```
+
+- Il **server Node** (`packages/server`) scarica periodicamente una copia del database dello studio, la verifica e la apre in sola lettura. Gestisce gli account in un database suo, separato da quello dei dati, e a ogni partecipante manda solo le proprie righe.
+- Il **browser** tiene una copia dei dati della persona collegata in SQLite (WebAssembly, OPFS) e calcola grafici e riepiloghi con le stesse funzioni del server (`packages/core`). Allo scollegamento la copia si cancella.
+- Il **confronto con gli altri partecipanti** è calcolato sul server: il browser riceve solo mediane, percentili e medie, mai i dati di altri.
+
+I dettagli sono in [docs/architettura.md](docs/architettura.md).
+
+## Requisiti
+
+- **Sviluppo:** Node.js 24 o più recente, npm.
+- **Pubblicazione:** Docker con Compose, e un proxy HTTPS davanti ai container. In alternativa Node.js 24 sul server.
+- **Browser:** recente, con OPFS. È stato provato con Edge e Chrome su computer e telefono. L'app funziona solo in un contesto sicuro, cioè HTTPS oppure `localhost`. Da un indirizzo di rete in http mostra un avviso e non si apre.
+
+## Avvio in sviluppo
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173 (per il telefono: http://<ip-del-pc>:5173 non basta, vedi sotto)
-npm run build      # build statica in dist/
-npm test           # test del protocollo, del lettore FIT e della sincronizzazione end-to-end
+npm run gen:synthetic          # data/synthetic-garmin.db e data/synthetic-gima.db (partecipanti inventati)
+cp .env.example .env           # poi imposta ADMIN_PASSWORD (almeno 10 caratteri)
+npm run dev                    # VitaBridge: http://localhost:5173 (server su :8787)
+npm run dev:heartbridge        # HeartBridge: http://localhost:5174 (server su :8788)
 ```
 
-Web Bluetooth funziona solo in un **contesto sicuro** (HTTPS o `localhost`). Per usarla sul telefono Android:
+Entra come `admin` con la password di `.env`. Poi, in «Partecipanti e account», crea l'account di un partecipante (per esempio `SYN-G01`), esci ed entra con l'account appena creato.
 
-- **GitHub Pages (consigliato, gratis):** carica il progetto in un repository GitHub, poi *Settings → Pages → Source: GitHub Actions*.
-  A ogni push su `main` il workflow `.github/workflows/pages.yml` compila e pubblica l'app su `https://<utente>.github.io/<repository>/`.
-  Il sito contiene solo il codice: i dati restano nel database SQLite del telefono.
-- in alternativa pubblica `dist/` su un altro hosting statico con HTTPS (Netlify, Cloudflare Pages…), oppure
-- in sviluppo collega il telefono via USB e usa `chrome://inspect` → *Port forwarding* `5173 → localhost:5173`, poi apri `http://localhost:5173` sul telefono.
+`npm run gen:synthetic -- --cohort 100` aggiunge 100 partecipanti con profili diversi: servono per provare il confronto, che richiede almeno 5 altri partecipanti con dati.
 
-Poi da Chrome: menu ⋮ → **Installa app** (è una PWA, funziona anche offline).
+**Con una copia dei database reali** (solo sul proprio computer, mai in git):
 
-**Browser supportati:** Chrome/Edge su Android, Windows, macOS, Linux, ChromeOS. Non funziona su Safari (iPhone) né Firefox.
-**Consigliato:** telefono Android con Chrome per sincronizzare (il bracciale è sempre vicino); PC per consultare i grafici,
-spostando i dati con *Impostazioni → Esporta/Importa database*.
+```bash
+# VitaBridge: in .env
+DATA_FILE=data/gadgetbridge.db
+# HeartBridge: variabile d'ambiente per npm run dev:heartbridge (PowerShell)
+$env:HEARTBRIDGE_DATA_FILE = "data/GimaDB.db"; npm run dev:heartbridge
+```
 
-## Primo collegamento del vívosmart 5
+I file in `data/` si aprono sempre in sola lettura. Ogni file di dati ha il suo database degli account (`auth/<app>-<nome del file>-auth.db`): account fatti sui dati sintetici non valgono sui dati reali, e viceversa.
 
-1. Togli il bracciale da Garmin Connect e dalle impostazioni Bluetooth del telefono (due app insieme vanno in conflitto, come con Gadgetbridge).
-2. Metti il bracciale in modalità abbinamento.
-3. *Dispositivi → Aggiungi → Cerca* e scegli «vívosmart 5»; se compare un codice, confermalo.
-4. La prima sincronizzazione parte da sola. Se qualcosa non va: pagina **Log** → scarica il log.
+## Comandi
 
-Senza bracciale puoi usare **Prova la demo**: un vívosmart 5 simulato che parla lo stesso protocollo del vero
-(stessi messaggi GFDI, stessi file FIT), quindi la demo attraversa esattamente lo stesso codice dei dati reali.
-
-## Cosa replica di Gadgetbridge
-
-| Gadgetbridge | VitaBridge |
+| Comando | Cosa fa |
 |---|---|
-| Elenco dispositivi con stato, batteria, pulsanti (connetti, sincronizza, grafici, trova, impostazioni) | ✅ |
-| Dashboard con anello 24 h e riquadri (passi, sonno, battito, stress, Body Battery, SpO₂, HRV, respirazione, intensità) | ✅ |
-| Grafici «Attività e sonno», Passi, **Calorie**, Sonno, Battito, Stress, Body Battery, SpO₂, Respirazione, HRV, Minuti di intensità – giorno/settimana/mese | ✅ |
-| Per ogni metrica: anello/indicatore di riepilogo, riquadri per categoria, passi mancanti, debito di sonno, calorie attive + a riposo, Body Battery acquisita/persa | ✅ |
-| Sonno con battito, ossigenazione o respirazione sovrapposti alle fasi; battito min/max/medio e momenti di irrequietezza | ✅ |
-| Navigazione per giorno / settimana / mese e calendario | ✅ |
-| Attività sportive con dettaglio (durata, distanza, passo, battito, percorso GPS, altitudine) | ✅ |
-| Home in tempo reale: battito, passi, Body Battery, respirazione, piani (SpO₂ opzionale) dai canali live del bracciale | ✅ |
-| Sincronizzazione automatica ogni 5–60 min mentre l'app è aperta, e al ritorno nell'app | ✅ |
-| Trova bracciale, imposta ora, «trova telefono» dal bracciale | ✅ |
-| Mantieni dati sul bracciale, rielabora file, importa .FIT, esporta/importa database | ✅ |
-| Profilo utente e obiettivi, tema chiaro/scuro | ✅ |
-| Inoltro notifiche/chiamate del telefono, controllo musica, sincronizzazione in background | ❌ impossibile da un browser |
-| Meteo sul bracciale, invio allenamenti/percorsi, app Connect IQ | ⏳ non ancora |
+| `npm run dev` / `npm run dev:heartbridge` | server e web app in sviluppo (gli argomenti dopo `--` vanno a Vite) |
+| `npm run gen:synthetic` | database sintetici con gli schemi reali (`-- --out <cartella> --cohort <n>`) |
+| `npm test` | tutti i test (vitest); falliscono se un file di `data/` cambia |
+| `npm run typecheck` | TypeScript su tutti i pacchetti |
+| `npm run build` | le due web app (`apps/web/dist`, `apps/web/dist-heartbridge`) e il server (`packages/server/dist`) |
+| `npm run admin:create -- <nome> [--permessi gestione,monitoraggio]` | nuovo amministratore, con password temporanea mostrata una volta |
+| `npm run admin:reset-password -- <nome>` | nuova password temporanea per qualsiasi account, anche per recuperare un amministratore |
+| `npm run admin:accept-source` | il database degli account accetta la sorgente dei dati configurata ora (stessi dati spostati altrove) |
+| `npm run measure:compare -- <database>` | tempo e memoria di un calcolo della cache del confronto |
 
-## Architettura
+Dopo la build gli stessi comandi per gli amministratori sono `node packages/server/dist/admin.js create|reset-password|accept-source …`. Nel container sono `docker compose exec <app> node packages/server/dist/admin.js …`.
 
+## Variabili d'ambiente
+
+Il server legge la configurazione solo dalle variabili d'ambiente. In sviluppo le legge anche dal file `.env` nella cartella principale, mentre in produzione dai file `deploy/<app>.env`. I percorsi relativi partono dalla cartella principale del progetto (`/app` nel container). Un valore non valido ferma l'avvio con un messaggio chiaro.
+
+**Server e indirizzo**
+
+| Variabile | Predefinito | Significato |
+|---|---|---|
+| `APP` | `vitabridge` | `vitabridge` (Garmin) o `heartbridge` (Gima) |
+| `HOST` | `127.0.0.1`; `0.0.0.0` con `NODE_ENV=production` | indirizzo su cui il server ascolta |
+| `PORT` | `8787` | porta del server |
+| `NODE_ENV` | — | `production` rende obbligatoria `PUBLIC_ORIGIN`; l'immagine Docker la imposta |
+| `PUBLIC_ORIGIN` | `http://localhost:5173` in sviluppo | l'indirizzo da cui si apre l'app (schema, host, porta): l'unica origine accettata per le richieste che modificano dati |
+| `TRUST_PROXY` | `false` | `true` dietro un proxy: l'IP del client, per il limite ai tentativi di accesso, è l'ultimo di `X-Forwarded-For` |
+| `SECURE_COOKIES` | `true` se `PUBLIC_ORIGIN` è https | cookie di sessione `Secure` con prefisso `__Host-` |
+| `WEB_DIR` | `apps/web/dist` (VitaBridge), `apps/web/dist-heartbridge` (HeartBridge) | la web app compilata servita insieme all'API; se manca, il server risponde solo su `/api` |
+| `SOURCE_URL` | l'indirizzo di questo repository | dove sta il codice sorgente della versione in uso (licenza AGPL-3.0, vedi sotto) |
+
+**Dati dello studio** (vedi «Dati: modalità file e backup»)
+
+| Variabile | Predefinito | Significato |
+|---|---|---|
+| `DATA_MODE` | `file` | `file` (una copia locale) o `backup` (copie scaricate dal server dello studio) |
+| `DATA_FILE` | — | modalità `file`: il database da aprire in sola lettura |
+| `BACKUP_URL` | — | modalità `backup`: l'indirizzo di `GET /admin/backup`, senza credenziali dentro |
+| `BACKUP_USERNAME` | — | utente HTTP Basic |
+| `BACKUP_PASSWORD` | — | password HTTP Basic |
+| `BACKUP_PASSWORD_FILE` | — | in alternativa: un file che contiene la password (Docker secrets) |
+| `BACKUP_DIR` | `backup/<app>` | dove si salvano le copie scaricate (si tengono la copia in uso e la precedente) |
+| `BACKUP_INTERVAL_MIN` | `60` | ogni quanti minuti si scarica una copia nuova |
+| `SYNC_REFRESH_MIN_AGE_MIN` | `5` | «Sincronizza» scarica una copia nuova solo se quella in uso ha più di questi minuti |
+| `BACKUP_TIMEOUT_SEC` | `300` | tempo massimo di uno scaricamento |
+
+**Account e sessioni**
+
+| Variabile | Predefinito | Significato |
+|---|---|---|
+| `AUTH_DB` | `auth/<app>-<nome del file di dati>-auth.db` in modalità `file`, `auth/<app>-auth.db` in modalità `backup` | il database degli account, scritto solo da questo server |
+| `ADMIN_USERNAME` | — | primo amministratore, creato all'avvio se non ne esiste nessuno |
+| `ADMIN_PASSWORD` | — | la sua password (almeno 10 caratteri), da togliere dopo il primo avvio |
+| `ADMIN_PASSWORD_FILE` | — | in alternativa: un file che contiene la password |
+| `SESSION_IDLE_DAYS_PARTICIPANT` | `30` | giorni di inattività dopo cui la sessione di un partecipante scade |
+| `SESSION_IDLE_HOURS_ADMIN` | `8` | ore di inattività dopo cui la sessione di un amministratore scade |
+| `LOGIN_MAX_FAILURES` | `5` | tentativi di accesso sbagliati concessi, per nome utente e per IP |
+| `LOGIN_WINDOW_MIN` | `15` | la finestra di quei tentativi, in minuti |
+
+**Regole dello studio**
+
+| Variabile | Predefinito | Significato |
+|---|---|---|
+| `VALID_DAY_MIN_HOURS` | `12` | ore distinte con battito perché un giorno sia valido (medie, confronto), da 1 a 24 |
+| `COMPARE_MIN_PARTICIPANTS` | `5` | numero minimo di altri partecipanti con dati per mostrare il confronto (almeno 5) |
+
+Un segreto si imposta o con la variabile o con `…_FILE`, mai con tutte e due. Le password non compaiono mai nei log né nelle risposte di errore.
+
+**Solo per sviluppo e test:**
+- `HEARTBRIDGE_DATA_FILE` è il database di `npm run dev:heartbridge`;
+- `API_PORT` è la porta del server per il proxy di Vite;
+- `EXPORT_ROWS`, `EXPORT_EXPECTED` e `GB_EXPORT` sono i file di un export reale per i test di verifica, sempre fuori da git.
+
+## Dati: modalità file e backup
+
+- **`file`** apre una copia locale del database. Si usa in sviluppo e per le prove.
+- **`backup`** è la modalità per la produzione. Ogni `BACKUP_INTERVAL_MIN` minuti il server scarica una copia coerente del database con `GET /admin/backup` del server dello studio, con HTTP Basic. Poi:
+  1. controlla la copia: `PRAGMA quick_check`, `user_version = 1`, le tabelle e le colonne attese;
+  2. le dà il nome definitivo con un rename atomico;
+  3. comincia a usarla.
+
+  Se lo scaricamento o il controllo falliscono, resta in uso l'ultima copia valida e l'errore compare nello stato dei dati dell'area amministratore. La risposta può essere un file SQLite, anche compresso con gzip.
+
+**Perché non si legge direttamente il database dello studio.** Il server dello studio scrive il suo SQLite in modalità WAL. Un database in WAL scritto da un altro processo non si apre in modo affidabile da una cartella condivisa o montata in sola lettura: servono i file `-wal` e `-shm` e la memoria condivisa tra i processi. Così si rischiano letture incoerenti, o file creati accanto a quelli dello studio. Una copia scaricata e verificata è invece un file fermo e completo.
+
+Il server la apre con `mode=ro&immutable=1`, in sola lettura e con `PRAGMA query_only`. Il server dello studio non viene mai modificato: né il codice, né lo schema, né i dati.
+
+## Account
+
+**Primo amministratore**, in uno dei due modi:
+- con `ADMIN_USERNAME` e `ADMIN_PASSWORD`, oppure `ADMIN_PASSWORD_FILE`, al primo avvio. Ha tutti i permessi dell'app. Dopo il primo avvio togli la password dalla configurazione: resta nel database degli account;
+- da riga di comando sul server, con `npm run admin:create -- <nome>` (in Docker: `docker compose exec <app> node packages/server/dist/admin.js create <nome>`). La password temporanea viene mostrata una sola volta e va cambiata al primo accesso.
+
+Gli amministratori si creano e si recuperano **solo** dalla riga di comando del server, mai dal web. Ogni azione finisce nel registro (`audit_log`).
+
+**Permessi degli amministratori:**
+- **«gestione account»**: partecipanti, account e registro;
+- **«monitoraggio»**: solo HeartBridge; i riassunti giornalieri di pressione e battito di tutti i partecipanti, e ogni consultazione resta nel registro.
+
+Si scelgono con `--permessi gestione,monitoraggio`; senza l'opzione l'amministratore li ha tutti.
+
+**Account dei partecipanti**
+- Si creano dall'area amministratore: «Partecipanti e account», poi «Crea account» sul codice del partecipante. La password temporanea compare una volta sola: va consegnata al partecipante, che la cambia al primo accesso.
+- Dalla stessa pagina si reimposta la password e si disattiva un account.
+- Un account è legato al numero **e** al codice del partecipante nei dati dello studio. Se i due non corrispondono più (per esempio un database ricreato), l'account resta bloccato «da verificare» finché un amministratore non lo ricollega con un clic.
+
+**Sorgente dei dati.** Il database degli account è legato alla sorgente dei dati (app, modalità, file o indirizzo), e il server non parte su un'altra. Se gli stessi dati vengono spostati di proposito, `npm run admin:accept-source` registra la sorgente nuova.
+
+## Pubblicazione con Docker
+
+Un'immagine sola contiene le due app; `compose.yaml` ne avvia due servizi, `vitabridge` (porta 8787) e `heartbridge` (porta 8788), ognuno con le sue variabili e i suoi volumi.
+
+1. Prepara la configurazione:
+
+   ```bash
+   cp deploy/vitabridge.env.example deploy/vitabridge.env
+   cp deploy/heartbridge.env.example deploy/heartbridge.env
+   # compila PUBLIC_ORIGIN, BACKUP_URL, BACKUP_USERNAME (e il primo amministratore)
+   printf '%s\n' 'password-del-backup-garmin' > deploy/secrets/vitabridge-backup-password.txt
+   printf '%s\n' 'password-del-backup-gima'   > deploy/secrets/heartbridge-backup-password.txt
+   chmod 600 deploy/secrets/*.txt deploy/*.env
+   ```
+
+   Questi file sono esclusi da git. Le password del backup arrivano al container come Docker secrets (`BACKUP_PASSWORD_FILE`), quindi non compaiono tra le sue variabili d'ambiente.
+
+2. Avvia: `docker compose up -d --build`. Lo stato si vede con `docker compose ps` (deve risultare «healthy») e i log con `docker compose logs -f`.
+3. Metti davanti un **proxy HTTPS**. Le porte del container sono aperte solo su `127.0.0.1`, e in `deploy/<app>.env` vanno `TRUST_PROXY=true` e `PUBLIC_ORIGIN=https://…`. Per esempio con Caddy, che ottiene da solo i certificati:
+
+   ```
+   vitabridge.esempio.it {
+       reverse_proxy 127.0.0.1:8787
+   }
+   heartbridge.esempio.it {
+       reverse_proxy 127.0.0.1:8788
+   }
+   ```
+
+   Con nginx: `proxy_pass http://127.0.0.1:8787;` e `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`.
+4. Entra come amministratore, cambia la password se è temporanea e controlla lo stato dei dati: la scritta in fondo al menu, con i dettagli a un clic.
+
+**Il container**
+- gira come utente non privilegiato, con il file system in sola lettura;
+- scrive solo in due volumi:
+  - `<app>-auth`: account, sessioni e registro. **Va salvato con un backup periodico**;
+  - `<app>-backup`: le copie scaricate, che il server può sempre riscaricare;
+- risponde su `GET /api/health` con `{"status":"ok","app":…,"data":"ready"|"waiting"}`, senza dati e senza accesso.
+
+**Backup degli account** (pochi secondi di interruzione):
+
+```bash
+docker compose stop vitabridge
+docker run --rm -v bridge_vitabridge-auth:/auth:ro -v "$PWD":/out busybox tar czf /out/vitabridge-auth-$(date +%F).tgz -C /auth .
+docker compose start vitabridge
 ```
-src/lib/garmin/     protocollo Garmin (porting da Gadgetbridge)
-  transport.ts        Web Bluetooth: servizio Multi-Link 6a4e2800-…, caratteristiche 2810/2820…
-  multilink.ts        registrazione servizi su handle 0, canale GFDI, battito in tempo reale
-  cobs.ts, crc.ts     framing COBS e CRC Garmin
-  gfdi.ts             messaggi GFDI (device info, configurazione, ora, download, archivio, protobuf…)
-  session.ts          handshake + sincronizzazione file (directory → download → archivia)
-  protobuf.ts         mini codec protobuf per batteria e «trova bracciale»
-src/lib/fit/        lettore/scrittore FIT; profile.ts generato dal fit_profile.json di Gadgetbridge
-src/lib/db/         SQLite WASM in un worker (OPFS), schema, importer FIT → tabelle, query
-src/lib/demo/       bracciale simulato + generatore di file FIT realistici
-src/lib/device-manager.ts   collega sessioni BLE e database
-src/components/ui/  componenti shadcn/ui (new-york, Radix)
-src/components/charts/  grafici SVG nello stile di Gadgetbridge
-src/pages/          Home, Dispositivi, Grafici, Attività, Impostazioni, Log
-tests/              test (vitest)
+
+**Aggiornamento:** `git pull`, poi `docker compose up -d --build`. I volumi restano.
+
+**Prova in locale sui dati sintetici:**
+
+```bash
+npm run gen:synthetic
+PROVA_ADMIN_PASSWORD=una-password-lunga docker compose -f compose.file.yaml up -d --build
 ```
 
-### Database
+Poi apri http://localhost:8787 e http://localhost:8788 ed entra come `admin`. Con `docker compose -f compose.file.yaml down -v` si cancella tutto, account compresi.
 
-Un file SQLite (`/vitabridge.sqlite3` nell'OPFS). Tabelle principali, tutte con `user_id` (paziente) e `device_id`,
-timestamp in secondi Unix:
+## Sicurezza in breve
 
-`user`, `device`, `fit_file` (file grezzi, per poterli rielaborare), `activity_sample` (un campione al minuto, passi già
-convertiti da cumulativi a delta), `stress_sample`, `body_energy_sample`, `spo2_sample`, `respiratory_rate_sample`,
-`resting_hr_sample`, `sleep_stage_sample`, `sleep_stats_sample`, `hrv_summary_sample`, `hrv_value_sample`,
-`intensity_minutes_sample`, `workout`, `workout_record`. Schema completo in `src/lib/db/schema.ts`.
+- **Password:** salvate con scrypt; quelle temporanee si mostrano una volta e vanno cambiate al primo accesso.
+- **Cookie di sessione:** `HttpOnly`, `SameSite=Strict`, `Secure` con https, con scadenza per inattività.
+- **Richieste che modificano dati:** solo dall'origine `PUBLIC_ORIGIN` e con il token CSRF della sessione.
+- **Tentativi di accesso:** limitati per nome utente e per IP.
+- **Isolamento:** il partecipante è sempre quello della sessione, e nessuna richiesta accetta il numero di un partecipante dal browser. I test `packages/server/tests/isolation.test.ts` dimostrano che nessuno ottiene righe di altri.
+- **Pagine:** solo da questo indirizzo (`Content-Security-Policy`), mai dentro un'altra pagina, HSTS con https. L'API non finisce mai nella cache del browser.
 
-Tutte le query passano da `SqlExecutor` (`src/lib/db/sql.ts`): per la futura **area medici** basterà aprire in sola
-lettura il database multi-paziente con lo stesso schema (o un adattatore) e scegliere il `user_id`.
+## Test
 
-## Come funziona la sincronizzazione
+`npm test` esegue tutti i test. I database sintetici si generano nei test stessi.
 
-1. L'app chiede al bracciale l'elenco dei suoi file (la «directory»).
-2. Scarica i file FIT di dati (monitoraggio giornaliero, sonno, HRV, attività…) che non ha già.
-3. Li salva così come sono nella tabella `fit_file` e, finito il download, li importa nelle tabelle dei grafici in ordine cronologico.
-4. Marca i file come archiviati sul bracciale (come Gadgetbridge), così la volta dopo non vengono riproposti.
+Alcuni test usano dati reali e **si saltano** se i file mancano, sempre fuori da git:
+- `data/GimaDB.db`;
+- un export di Gadgetbridge (`GB_EXPORT`);
+- le righe e i valori attesi di un export (`data/export-device4.json`, `data/export-expected.json`).
 
-Per questo, subito dopo una sincronizzazione, la successiva trova spesso **0 file**: è normale. Il bracciale scrive
-nuovi file man mano che registra; nel frattempo i dati di oggi arrivano dai canali live (vedi sotto). Se anche la
-**prima** sincronizzazione trova 0 file, guarda *Log → Diagnostica*: mostra cosa ha elencato il bracciale
-e permette di scaricare un report da inviare.
+Un controllo fa fallire la suite se un file di `data/` cambia durante i test.
 
-## Importare i dati da Gadgetbridge
+Prima di ogni rilascio:
+1. `npm run typecheck`, `npm test` e `npm run build`;
+2. tutte le pagine di entrambe le app a 390 px (telefono) e su computer, in tema chiaro e scuro: accesso, Home, Grafici (Giorno, Settimana, Mese e Confronta), Dispositivi, Impostazioni, area amministratore (Monitoraggio in HeartBridge).
 
-Si può usare Gadgetbridge durante la giornata e portare i dati qui quando si vuole:
+GitHub Actions (`.github/workflows/ci.yml`) esegue typecheck, test, build e build dell'immagine a ogni push.
 
-1. In Gadgetbridge: impostazioni → gestione/backup dei dati → esporta lo **zip**. Contiene il suo database e la
-   cartella `files/<MAC del bracciale>/…` con tutti i file `.fit` scaricati dal Garmin, identici a quelli che il
-   bracciale manda a questa app.
-2. Qui: *Impostazioni → Importa da Gadgetbridge* e scegli lo zip (vanno bene anche singoli `.fit`).
+## Per chi continua il progetto
 
-Come funziona (`src/lib/zip.ts`, `src/lib/gb-import.ts`):
+Da leggere in quest'ordine:
 
-- lo zip viene letto a pezzi nel browser (anche esportazioni grandi), senza caricarlo tutto in memoria;
-- ogni file viene associato al bracciale tramite il **numero di serie** scritto nel file (lo stesso che il bracciale
-  comunica quando si collega); i file non riconosciuti vanno al dispositivo scelto, o a uno nuovo;
-- ogni file ha un'impronta **SHA-256**: se lo stesso file arriva due volte (zip importato di nuovo, oppure scaricato
-  anche dal bracciale) viene saltato, quindi nessun dato è contato due volte;
-- i file vengono elaborati in ordine di data; se sono più vecchi di dati già importati, i dati di quel dispositivo
-  vengono ricostruiti da tutti i suoi file, così i totali giornalieri restano giusti in qualsiasi ordine arrivino.
+1. [docs/architettura.md](docs/architettura.md): come sono fatte le due app, chi fa cosa, e una sezione «Come fare…» per i cambiamenti più probabili, cioè una metrica, un dispositivo o una terza app, un permesso, una soglia;
+2. [docs/decisioni.md](docs/decisioni.md): le decisioni prese e il loro motivo;
+3. [docs/problemi-aperti.md](docs/problemi-aperti.md): le domande ancora aperte per il professore e per il gestore del server, e le proposte;
+4. [CLAUDE.md](CLAUDE.md): le regole di lavoro e la mappa del codice, utili anche senza un assistente.
 
-Mentre Gadgetbridge è collegato al bracciale, questa app non può collegarsi (un bracciale, una connessione):
-i dati in tempo reale funzionano solo quando è la web app a essere collegata.
+Il piano originale è in [docs/piano-multiutente.md](docs/piano-multiutente.md), lo stato alla consegna in [docs/stato-lavori.md](docs/stato-lavori.md).
 
-## Calcoli allineati a Gadgetbridge
+Regole da non rompere:
+- i database dello studio si aprono solo in sola lettura;
+- **nessun dato reale in git**: il repository è pubblico, e vale anche per i commit intermedi;
+- test, typecheck e build devono passare prima di ogni commit.
 
-Verificati con un'esportazione reale di un vívosmart 5 confrontata con le schermate di Gadgetbridge (`src/lib/metrics.ts`, `src/lib/db/repo.ts`):
-
-- **Sonno**: ogni fase scritta dal bracciale è il *limite finale* del periodo (dall'evento precedente o dall'inizio del
-  sonno fino a quell'istante), come in `GarminSleepSessionProvider`. Inizio e fine della notte vengono dagli eventi 74.
-- **Stress**: fasce dei Garmin 1–25 rilassato, 26–50 leggero, 51–75 moderato, 76–100 elevato; 0 = non misurato; ogni
-  misura vale un intervallo di campionamento (1 minuto sul vívosmart 5).
-- **Calorie**: attive dai file di monitoraggio; a riposo = metabolismo basale inviato dal bracciale, proporzionato alla
-  parte di giornata trascorsa (se manca, stimato dal profilo con Mifflin-St Jeor).
-
-Sul computer il riepilogo sta accanto ai grafici; sul telefono si impila come nell'app.
-
-## Dati in tempo reale
-
-Appena il bracciale si collega, l'app apre i suoi canali live (Multi-Link: battito 6, passi 7, piani 9, Body Battery 20,
-respirazione 21; SpO₂ 19 solo se attivato) e la Home mostra i valori aggiornati ogni secondo circa. Ogni minuto i valori
-live vengono salvati nella tabella `live_sample`; Home e grafici li accodano ai dati sincronizzati, quindi si aggiornano da
-soli. Quando i file FIT coprono quel periodo, le righe live vengono ignorate (nessun doppio conteggio). Il totale passi
-della Home è il contatore del bracciale; i grafici sommano i passi sincronizzati più quelli misurati dal vivo, e si
-riallineano alla sincronizzazione successiva. Lo storico completo (sonno, stress, HRV…)
-arriva con la sincronizzazione dei file, automatica ogni 15 minuti per impostazione predefinita.
-
-Limiti: funziona solo con l'app aperta e il bracciale connesso (un browser non può restare collegato in background);
-stress e calorie hanno un canale live il cui formato non è ancora decodificato, quindi si aggiornano con la sincronizzazione;
-i canali live consumano un po' più batteria (SpO₂ molto di più, per questo è disattivato). Si regola in *Dispositivi → Opzioni*.
-
-## Stato e limiti noti
-
-- Il protocollo è un porting fedele di Gadgetbridge ed è verificato contro il bracciale simulato; **non è ancora stato
-  provato con un vívosmart 5 reale**. Se il primo collegamento fallisce, il log mostra ogni pacchetto.
-- Usa la modalità Multi-Link «semplice» (Gadgetbridge di default usa anche la variante affidabile MLR): se il bracciale la
-  richiede comparirà un avviso nel log.
-- Web Bluetooth non permette di scegliere l'MTU: le scritture usano pacchetti da 20 byte (modificabile nelle opzioni).
+I rami:
+- `main` è il progetto;
+- `legacy-bluetooth` è la vecchia app che si collegava al bracciale via Bluetooth, conservata e non più sviluppata.
 
 ## Licenza
 
-AGPL-3.0-or-later (contiene codice derivato da Gadgetbridge). Vedi `LICENSE`.
-Non è un dispositivo medico: i valori sono indicativi.
+**AGPL-3.0-or-later** (file `LICENSE`). Il progetto contiene codice derivato da [Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge), che ha la stessa licenza.
+
+Cosa comporta, in pratica:
+
+- **Codice sorgente per chi usa l'app.** Chiunque usi l'app attraverso la rete, partecipanti e amministratori compresi, ha diritto al codice sorgente della versione che sta usando. Per questo l'app mostra il link «Codice sorgente» nella pagina di accesso, nelle Impostazioni e nell'area amministratore.
+- **Versione modificata.** Chi pubblica una versione modificata, anche solo per uso interno a uno studio, deve rendere disponibili le modifiche con la stessa licenza. Inoltre deve impostare `SOURCE_URL` all'indirizzo dove si trova il codice modificato.
+- **Nessuna parte chiusa.** Non si può distribuire il progetto, né una sua parte, con una licenza che neghi questi diritti.
+- **I dati non sono coperti.** La licenza riguarda il codice, non i dati dei partecipanti, che restano soggetti alle regole dello studio e alla normativa sulla privacy.
+
+Questa sezione è un riassunto. Il testo che vale è quello della licenza; per dubbi chiedi all'ufficio legale dell'università.

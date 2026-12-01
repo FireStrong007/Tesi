@@ -1,5 +1,9 @@
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { describeConfig, loadConfig } from "../src/config";
+import { DEFAULT_SOURCE_URL } from "@bridge/core/project";
+import { configSecrets, describeConfig, loadConfig } from "../src/config";
 
 const base = { DATA_MODE: "file", DATA_FILE: "data/x.db" };
 
@@ -28,5 +32,38 @@ describe("configuration", () => {
     expect(() => loadConfig({ ...env, BACKUP_PASSWORD: "" })).toThrow(/BACKUP_PASSWORD/);
     expect(() => loadConfig({ ...base, APP: "altro" })).toThrow(/APP/);
     expect(() => loadConfig({ ...base, ADMIN_USERNAME: "admin" })).toThrow(/insieme/);
+  });
+
+  it("passwords from files (Docker secrets): the final line break dropped, never with the variable too, never in the summary", () => {
+    const d = mkdtempSync(join(tmpdir(), "bridge-config-"));
+    writeFileSync(join(d, "admin.txt"), "Password-da-file-2026\n");
+    writeFileSync(join(d, "backup.txt"), "Backup-da-file\r\n");
+    writeFileSync(join(d, "vuoto.txt"), "\n");
+    const env = { DATA_MODE: "backup", BACKUP_URL: "https://server.example.org/admin/backup", BACKUP_USERNAME: "u", BACKUP_PASSWORD_FILE: "backup.txt", ADMIN_USERNAME: "admin", ADMIN_PASSWORD_FILE: join(d, "admin.txt") };
+    const c = loadConfig(env, d);
+    expect(c.admin).toEqual({ username: "admin", password: "Password-da-file-2026" });
+    expect(c.data).toMatchObject({ mode: "backup", password: "Backup-da-file" });
+    expect(configSecrets(c)).toContain("Backup-da-file");
+    expect(JSON.stringify(describeConfig(c))).not.toMatch(/da-file/);
+    expect(() => loadConfig({ ...env, ADMIN_PASSWORD: "altra" }, d)).toThrow(/ADMIN_PASSWORD oppure ADMIN_PASSWORD_FILE/);
+    expect(() => loadConfig({ ...env, BACKUP_PASSWORD_FILE: "manca.txt" }, d)).toThrow(/BACKUP_PASSWORD_FILE: non riesco a leggere/);
+    expect(() => loadConfig({ ...env, ADMIN_PASSWORD_FILE: "vuoto.txt" }, d)).toThrow(/vuoto/);
+    // the error names the file, never what it holds
+    try {
+      loadConfig({ ...env, BACKUP_PASSWORD: "x", BACKUP_PASSWORD_FILE: "backup.txt" }, d);
+    } catch (e) {
+      expect(String(e)).not.toContain("Backup-da-file");
+    }
+  });
+
+  it("the web app's folder per app and the source code's address", () => {
+    expect(loadConfig(base, "/srv").webDir).toBe(resolve("/srv", "apps/web/dist"));
+    expect(loadConfig({ ...base, APP: "heartbridge" }, "/srv").webDir).toBe(resolve("/srv", "apps/web/dist-heartbridge"));
+    const absolute = join(tmpdir(), "web");
+    expect(loadConfig({ ...base, WEB_DIR: absolute }, "/srv").webDir).toBe(absolute);
+    expect(loadConfig({ ...base, WEB_DIR: "web" }, "/srv").webDir).toBe(resolve("/srv", "web"));
+    expect(loadConfig(base).sourceUrl).toBe(DEFAULT_SOURCE_URL);
+    expect(loadConfig({ ...base, SOURCE_URL: "https://git.example.org/x" }).sourceUrl).toBe("https://git.example.org/x");
+    expect(() => loadConfig({ ...base, SOURCE_URL: "ftp://x" })).toThrow(/SOURCE_URL/);
   });
 });

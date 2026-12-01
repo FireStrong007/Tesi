@@ -1,0 +1,19 @@
+# Docker riceve solo ciò che serve a costruire l'immagine: si parte da niente e si aggiunge.
+# Tutto il resto (dati, account, copie, .env, file locali) non esce mai dalla cartella.
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!LICENSE
+!README.md
+!apps/
+!packages/
+# anche dentro le cartelle ammesse: niente dipendenze installate, build, database o .env
+**/node_modules
+apps/web/dist
+apps/web/dist-*
+packages/*/dist
+**/*.db
+**/*.db-*
+**/.env
+**/.env.*

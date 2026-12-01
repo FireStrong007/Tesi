@@ -4,6 +4,7 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { setValidDayHours } from "@bridge/core/metrics";
+import { setSourceUrl } from "@/components/source-link";
 import { ApiError, apiGet, apiPost, setCsrfToken, setUnauthenticatedHandler } from "@/lib/api";
 
 export interface Me {
@@ -25,6 +26,8 @@ export interface Me {
   study: { timeZone: string; validDayHours: number };
   /** the server's data source (a fingerprint): the device's copy belongs to it */
   source: string;
+  /** where the source code of this version is (AGPL-3.0) */
+  sourceUrl?: string;
 }
 
 /** run at logout before anything else (the participant's copy is erased from the device) */
@@ -76,6 +79,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const ready = useCallback((me: Me) => {
     setCsrfToken(me.csrfToken);
+    setSourceUrl(me.sourceUrl);
     cacheMe(me);
     // one definition of a valid day: the server's
     setValidDayHours(me.study.validDayHours);
@@ -84,9 +88,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const reload = useCallback(async () => {
     try {
-      const me = await apiGet<Me | { account: null; app?: { id: string } }>("auth/me");
+      const me = await apiGet<Me | { account: null; app?: { id: string }; sourceUrl?: string }>("auth/me");
       if (me.account) ready(me as Me);
       else {
+        setSourceUrl(me.sourceUrl);
         setCsrfToken(null);
         cacheMe(null);
         setState({ status: "anonymous", serverApp: me.app?.id });

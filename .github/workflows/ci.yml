@@ -1,0 +1,26 @@
+# Controlli a ogni push e pull request: typecheck, test, build delle due app e dell'immagine Docker.
+# Non pubblica niente: le app hanno bisogno del loro server (README, «Pubblicazione con Docker»).
+name: Controlli
+
+on:
+  push:
+    branches: [main, multiutente]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  controlli:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: docker build -t bridge .

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SourceLink } from "@/components/source-link";
 import { BRAND } from "@/brand";
 import { errorMessage } from "@/lib/api";
 
@@ -26,6 +27,7 @@ export function AuthScreen({ title, description, children }: { title: string; de
         </CardHeader>
         <CardContent>{children}</CardContent>
       </Card>
+      <SourceLink className="text-muted-foreground text-xs" />
     </div>
   );
 }
