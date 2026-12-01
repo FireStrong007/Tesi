@@ -155,7 +155,7 @@ Ho un export di Gadgetbridge di un bracciale, che ti darò. Contiene **sia i fil
 
 - Calcola i valori giornalieri con il codice del ramo `legacy-bluetooth`, partendo dai FIT. Poi calcolali con il nuovo adattatore Garmin di core, partendo dal database di Gadgetbridge. I risultati devono coincidere: passi, distanza, calorie attive, battito a riposo, minuti per livello di stress, Body Battery caricato e consumato, durata del sonno per fase, per le notti e i giorni completi presenti in entrambi.
 - Valori già noti: i passi che Gadgetbridge mostra per gli stessi giorni (con i valori attesi, fuori dal repository).
-- Salva i valori attesi come fixture. Non mettere nei test il database personale: estrai solo le righe necessarie e i numeri attesi.
+- Non mettere nel repository né il database personale né i valori attesi: estrai solo le righe necessarie e i numeri attesi, in file locali fuori da git.
 
 ## Modo di lavorare
 

@@ -121,7 +121,7 @@ Il riferimento per il lavoro è `docs/piano-multiutente.md`. Questo file dice a 
   - **distanza persa dentro il contatore:** Gadgetbridge somma la distanza per tipo di attività dentro ogni file FIT, ripartendo da zero a ogni file. Se un tipo non ricompare nei file successivi del giorno, la sua distanza sparisce senza che il contatore cali. È successo in un giorno dell'export: tutti i passi erano coperti, ma il contatore dava meno distanza dei FIT. Non è visibile nei dati, quindi non si può stimare.
 - **Distanza dopo la regola B:** uguale a quella dei FIT nei giorni in cui tutti i passi hanno una distanza misurata; i passi senza distanza hanno la distanza stimata; quella persa dentro il contatore resta persa. I valori di ogni giorno stanno con i valori attesi, fuori da git.
 
-- **Dove stanno i dati:** in git ci sono solo i valori attesi (`packages/core/tests/fixtures/export-expected.json`). Le righe del bracciale stanno in `data/export-device4.json`, fuori da git, create con `packages/synth/src/export-fixture.ts`. Il test (`export-verification.test.ts`) si salta con un messaggio se il file manca, e controlla in modo stretto tutti i valori, con la distanza della tabella qui sopra.
+- **Dove stanno i dati:** fuori da git, sul PC di chi ha l'export: i valori attesi in `data/export-expected.json` (dal 1° dicembre, prima erano in `packages/core/tests/fixtures/`) e le righe del bracciale in `data/export-device4.json`, create con `packages/synth/src/export-fixture.ts`. Il test (`export-verification.test.ts`) si salta con un messaggio se uno dei due file manca, e controlla in modo stretto tutti i valori, compresa la distanza.
 
 ### Web app
 - Accesso, cambio password obbligatorio al primo accesso, area amministratore (stato dei dati, partecipanti, creazione account, reimpostazione, disattivazione, registro).
@@ -330,9 +330,6 @@ Il riferimento per il lavoro è `docs/piano-multiutente.md`. Questo file dice a 
 
 ## Problemi aperti
 - **Domanda per il gestore del server:** l'app del telefono può inviare la distanza completa? Oggi i dati arrivano nel formato Gadgetbridge, che perde parte della distanza: valori −1, e somma per tipo di attività dentro ogni file FIT. Servirebbe la distanza di ogni tipo cumulata sulla giornata, o i file FIT originali.
-- **Dati veri del tuo bracciale già su GitHub** (repository pubblico), trovati il 24 novembre; da decidere che cosa fare, la cronologia non è stata toccata:
-  - `tests/sleep.test.ts` (in `main`, `legacy-bluetooth`, `formato-server`; in `multiutente` spostato in `packages/core/tests/sleep.test.ts`): una notte del bracciale, con il numero di serie;
-  - `tests/metrics.test.ts` e un commento di `metrics.ts`: il metabolismo a riposo.
 - **Formato di `GET /admin/backup`:** da confermare con il gestore del server. Oggi si accetta un file SQLite, anche compresso con gzip.
 - **Da confermare con il gestore del server:**
   - frequenza dell'ECG (83,33 Hz) e unità dei campioni (forse µV);
