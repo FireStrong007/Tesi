@@ -17,8 +17,8 @@ describe("sleep stages per app (brand.ts)", () => {
     expect(hypnogramRows(rem)).toEqual([1, 2, 3]);
   });
 
-  it("VitaBridge keeps every stage and the restless moments", () => {
-    const vb = BRANDS.vitabridge;
+  it("LifeBridge keeps every stage and the restless moments", () => {
+    const vb = BRANDS.lifebridge;
     expect(sectionModeOf(vb, "rem")).toBe("shown");
     expect(sectionModeOf(vb, "restless")).toBe("shown");
     const rem = sectionModeOf(vb, "rem");

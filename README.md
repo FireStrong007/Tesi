@@ -1,8 +1,8 @@
-# VitaBridge e HeartBridge
+# LifeBridge e HeartBridge
 
 Due web app che mostrano ai partecipanti di uno studio i dati dei loro dispositivi:
 
-- **VitaBridge**: bracciali Garmin (vívosmart 5), dati nel formato di Gadgetbridge;
+- **LifeBridge**: bracciali Garmin (vívosmart 5), dati nel formato di Gadgetbridge;
 - **HeartBridge**: smartwatch Gima, con in più ECG e pressione sanguigna.
 
 Sono lo stesso progetto con due configurazioni. I dati arrivano sui server dello studio dai telefoni dei partecipanti, con app di terzi; queste app li **leggono soltanto**, senza mai scrivere sui server dello studio. Ogni partecipante entra con il proprio account e vede solo i propri dati. Gli amministratori creano gli account; in HeartBridge chi ha il permesso di monitoraggio vede anche i riassunti giornalieri di pressione e battito di tutti.
@@ -35,7 +35,7 @@ I dettagli sono in [docs/architettura.md](docs/architettura.md).
 npm install
 npm run gen:synthetic          # data/synthetic-garmin.db e data/synthetic-gima.db (partecipanti inventati)
 cp .env.example .env           # poi imposta ADMIN_PASSWORD (almeno 10 caratteri)
-npm run dev                    # VitaBridge: http://localhost:5173 (server su :8787)
+npm run dev                    # LifeBridge: http://localhost:5173 (server su :8787)
 npm run dev:heartbridge        # HeartBridge: http://localhost:5174 (server su :8788)
 ```
 
@@ -46,7 +46,7 @@ Entra come `admin` con la password di `.env`. Poi, in «Partecipanti e account»
 **Con una copia dei database reali** (solo sul proprio computer, mai in git):
 
 ```bash
-# VitaBridge: in .env
+# LifeBridge: in .env
 DATA_FILE=data/gadgetbridge.db
 # HeartBridge: variabile d'ambiente per npm run dev:heartbridge (PowerShell)
 $env:HEARTBRIDGE_DATA_FILE = "data/GimaDB.db"; npm run dev:heartbridge
@@ -78,14 +78,14 @@ Il server legge la configurazione solo dalle variabili d'ambiente. In sviluppo l
 
 | Variabile | Predefinito | Significato |
 |---|---|---|
-| `APP` | `vitabridge` | `vitabridge` (Garmin) o `heartbridge` (Gima) |
+| `APP` | `lifebridge` | `lifebridge` (Garmin) o `heartbridge` (Gima) |
 | `HOST` | `127.0.0.1`; `0.0.0.0` con `NODE_ENV=production` | indirizzo su cui il server ascolta |
 | `PORT` | `8787` | porta del server |
 | `NODE_ENV` | — | `production` rende obbligatoria `PUBLIC_ORIGIN`; l'immagine Docker la imposta |
 | `PUBLIC_ORIGIN` | `http://localhost:5173` in sviluppo | l'indirizzo da cui si apre l'app (schema, host, porta): l'unica origine accettata per le richieste che modificano dati |
 | `TRUST_PROXY` | `false` | `true` dietro un proxy: l'IP del client, per il limite ai tentativi di accesso, è l'ultimo di `X-Forwarded-For` |
 | `SECURE_COOKIES` | `true` se `PUBLIC_ORIGIN` è https | cookie di sessione `Secure` con prefisso `__Host-` |
-| `WEB_DIR` | `apps/web/dist` (VitaBridge), `apps/web/dist-heartbridge` (HeartBridge) | la web app compilata servita insieme all'API; se manca, il server risponde solo su `/api` |
+| `WEB_DIR` | `apps/web/dist` (LifeBridge), `apps/web/dist-heartbridge` (HeartBridge) | la web app compilata servita insieme all'API; se manca, il server risponde solo su `/api` |
 | `SOURCE_URL` | l'indirizzo di questo repository | dove sta il codice sorgente della versione in uso (licenza AGPL-3.0, vedi sotto) |
 
 **Dati dello studio** (vedi «Dati: modalità file e backup»)
@@ -167,15 +167,15 @@ Si scelgono con `--permessi gestione,monitoraggio`; senza l'opzione l'amministra
 
 ## Pubblicazione con Docker
 
-Un'immagine sola contiene le due app; `compose.yaml` ne avvia due servizi, `vitabridge` (porta 8787) e `heartbridge` (porta 8788), ognuno con le sue variabili e i suoi volumi.
+Un'immagine sola contiene le due app; `compose.yaml` ne avvia due servizi, `lifebridge` (porta 8787) e `heartbridge` (porta 8788), ognuno con le sue variabili e i suoi volumi.
 
 1. Prepara la configurazione:
 
    ```bash
-   cp deploy/vitabridge.env.example deploy/vitabridge.env
+   cp deploy/lifebridge.env.example deploy/lifebridge.env
    cp deploy/heartbridge.env.example deploy/heartbridge.env
    # compila PUBLIC_ORIGIN, BACKUP_URL, BACKUP_USERNAME (e il primo amministratore)
-   printf '%s\n' 'password-del-backup-garmin' > deploy/secrets/vitabridge-backup-password.txt
+   printf '%s\n' 'password-del-backup-garmin' > deploy/secrets/lifebridge-backup-password.txt
    printf '%s\n' 'password-del-backup-gima'   > deploy/secrets/heartbridge-backup-password.txt
    chmod 600 deploy/secrets/*.txt deploy/*.env
    ```
@@ -186,7 +186,7 @@ Un'immagine sola contiene le due app; `compose.yaml` ne avvia due servizi, `vita
 3. Metti davanti un **proxy HTTPS**. Le porte del container sono aperte solo su `127.0.0.1`, e in `deploy/<app>.env` vanno `TRUST_PROXY=true` e `PUBLIC_ORIGIN=https://…`. Per esempio con Caddy, che ottiene da solo i certificati:
 
    ```
-   vitabridge.esempio.it {
+   lifebridge.esempio.it {
        reverse_proxy 127.0.0.1:8787
    }
    heartbridge.esempio.it {
@@ -207,9 +207,9 @@ Un'immagine sola contiene le due app; `compose.yaml` ne avvia due servizi, `vita
 **Backup degli account** (pochi secondi di interruzione):
 
 ```bash
-docker compose stop vitabridge
-docker run --rm -v bridge_vitabridge-auth:/auth:ro -v "$PWD":/out busybox tar czf /out/vitabridge-auth-$(date +%F).tgz -C /auth .
-docker compose start vitabridge
+docker compose stop lifebridge
+docker run --rm -v bridge_lifebridge-auth:/auth:ro -v "$PWD":/out busybox tar czf /out/lifebridge-auth-$(date +%F).tgz -C /auth .
+docker compose start lifebridge
 ```
 
 **Aggiornamento:** `git pull`, poi `docker compose up -d --build`. I volumi restano.

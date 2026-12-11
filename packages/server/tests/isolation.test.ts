@@ -38,7 +38,7 @@ async function download(c: Client, table: string, extra = "") {
 }
 
 const CASES: { app: AppId; codes: string[] }[] = [
-  { app: "vitabridge", codes: ["SYN-G01", "SYN-G04", "SYN-G06"] },
+  { app: "lifebridge", codes: ["SYN-G01", "SYN-G04", "SYN-G06"] },
   { app: "heartbridge", codes: ["SYN-H01", "SYN-H02", "SYN-H05"] },
 ];
 

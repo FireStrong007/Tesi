@@ -67,8 +67,8 @@ describe("monitoring (HeartBridge): who may see it", () => {
     expect((await newAdmin(s, "altro", "--permessi", "tutto")).err[0]).toMatch(/Permesso sconosciuto/);
   });
 
-  it("VitaBridge has no monitoring: the route does not exist, the permission cannot be given", async () => {
-    const s = await testServer({ app: "vitabridge", dir });
+  it("LifeBridge has no monitoring: the route does not exist, the permission cannot be given", async () => {
+    const s = await testServer({ app: "lifebridge", dir });
     const admin = s.client();
     await admin.login(ADMIN.username, ADMIN.password);
     expect((await admin.get<{ account: { permissions: unknown } }>("/api/auth/me")).body.account.permissions).toEqual({ accounts: true, monitor: false });
@@ -79,7 +79,7 @@ describe("monitoring (HeartBridge): who may see it", () => {
   });
 
   it("the administrators made before the permissions: account management everywhere, the monitoring in HeartBridge", () => {
-    for (const app of ["heartbridge", "vitabridge"] as const) {
+    for (const app of ["heartbridge", "lifebridge"] as const) {
       const file = join(dir, `old-auth-${app}.db`);
       // an accounts database as it was before (3 migrations), with one administrator and its log
       const old = new DatabaseSync(file);

@@ -2,7 +2,7 @@
 # lettura, senza proxy. Serve una password per l'amministratore di prova:
 #   npm run gen:synthetic
 #   PROVA_ADMIN_PASSWORD=una-password-lunga docker compose -f compose.file.yaml up -d --build
-# Poi http://localhost:8787 (VitaBridge) e http://localhost:8788 (HeartBridge), utente «admin».
+# Poi http://localhost:8787 (LifeBridge) e http://localhost:8788 (HeartBridge), utente «admin».
 # Per cancellare tutto, account compresi: docker compose -f compose.file.yaml down -v
 name: bridge-prova
 
@@ -18,10 +18,10 @@ x-app: &app
     - no-new-privileges:true
 
 services:
-  vitabridge:
+  lifebridge:
     <<: *app
     environment:
-      APP: vitabridge
+      APP: lifebridge
       PORT: "8787"
       DATA_MODE: file
       DATA_FILE: /data/synthetic-garmin.db
@@ -32,7 +32,7 @@ services:
       - "127.0.0.1:8787:8787"
     volumes:
       - ./data/synthetic-garmin.db:/data/synthetic-garmin.db:ro
-      - vitabridge-auth:/app/auth
+      - lifebridge-auth:/app/auth
 
   heartbridge:
     <<: *app
@@ -51,5 +51,5 @@ services:
       - heartbridge-auth:/app/auth
 
 volumes:
-  vitabridge-auth:
+  lifebridge-auth:
   heartbridge-auth:

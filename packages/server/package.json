@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Server di VitaBridge e HeartBridge: legge in sola lettura il database del server dello studio, login dei partecipanti e amministrazione.",
+  "description": "Server di LifeBridge e HeartBridge: legge in sola lettura il database del server dello studio, login dei partecipanti e amministrazione.",
   "license": "AGPL-3.0-or-later",
   "engines": {
     "node": ">=24"

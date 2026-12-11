@@ -1,4 +1,4 @@
-# VitaBridge e HeartBridge: un'immagine sola per le due app; APP sceglie quale parte.
+# LifeBridge e HeartBridge: un'immagine sola per le due app; APP sceglie quale parte.
 #   docker build -t bridge .
 # Le istruzioni sono nel README («Pubblicazione con Docker»).
 

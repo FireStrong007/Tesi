@@ -1,6 +1,6 @@
 # Piano di lavoro: VitaBridge e HeartBridge multiutente
 
-> Il piano originale del lavoro (novembre 2026), conservato com'era tranne i riferimenti ai dati reali. Lo stato attuale del progetto è descritto nel [README](../README.md) e in [architettura.md](architettura.md); alcune regole sono cambiate dopo, con il loro motivo in [decisioni.md](decisioni.md) (per esempio il monitoraggio di HeartBridge).
+> Il piano originale del lavoro (novembre 2026), conservato com'era tranne i riferimenti ai dati reali. A dicembre 2026 VitaBridge è stata rinominata **LifeBridge** (identificativo `lifebridge`): qui resta il nome di allora. Lo stato attuale del progetto è descritto nel [README](../README.md) e in [architettura.md](architettura.md); alcune regole sono cambiate dopo, con il loro motivo in [decisioni.md](decisioni.md) (per esempio il monitoraggio di HeartBridge).
 
 Questo documento è il riferimento per tutto il lavoro. Leggilo per intero prima di iniziare e rileggilo all'inizio di ogni fase.
 

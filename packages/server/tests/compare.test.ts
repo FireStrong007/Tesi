@@ -44,7 +44,7 @@ describe("comparison with the other participants", () => {
   let admin: Client;
   let anon: Client;
   beforeAll(async () => {
-    file = syntheticDb("vitabridge", dir, 3, COHORT);
+    file = syntheticDb("lifebridge", dir, 3, COHORT);
     const s = await testServer({ dir, dataFile: file });
     const { admin: a, participants } = await participantClients(s, ["SYN-G01"]);
     me = participants.get("SYN-G01")!.client;
@@ -122,7 +122,7 @@ describe("which days can be compared", () => {
   const standingOf = (c: Client, metric: string, f: number, t: number) => c.get<{ standing: ComparableStanding }>(`/api/compare/standing?metric=${metric}&from=${f}&to=${t}`);
 
   it("with a cohort every day up to today has the comparison, sleep and SpO2 included; n = the others with data", async () => {
-    const file = syntheticDb("vitabridge", dir, 3, COHORT);
+    const file = syntheticDb("lifebridge", dir, 3, COHORT);
     const s = await testServer({ dir, dataFile: file });
     const { participants } = await participantClients(s, ["SYN-G01"]);
     const me = participants.get("SYN-G01")!.client;
@@ -169,7 +169,7 @@ describe("which days can be compared", () => {
 
   it("the summary uses only the days (weeks) where the others' distribution exists, for the participant too", async () => {
     // the default participants alone: on most days fewer than 5 others have data
-    const file = syntheticDb("vitabridge", dir);
+    const file = syntheticDb("lifebridge", dir);
     const s = await testServer({ dir, dataFile: file });
     const { participants } = await participantClients(s, ["SYN-G01"]);
     const c = participants.get("SYN-G01")!.client;
@@ -218,7 +218,7 @@ describe("HeartBridge (Gima)", () => {
 
 describe("the comparison cache", () => {
   it("answers from the previous cache while the new one is built, then swaps it", async () => {
-    const file = syntheticDb("vitabridge", dir, 3, COHORT);
+    const file = syntheticDb("lifebridge", dir, 3, COHORT);
     let version = 1;
     const source: DataSource = {
       current: () => ({ db: new DatabaseSync(":memory:"), file, version, takenAt: NOW.getTime() }),
@@ -231,7 +231,7 @@ describe("the comparison cache", () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
     let builds = 0;
-    const builder = async (f: string, app: "vitabridge" | "heartbridge", now: number): Promise<BuildResult> => {
+    const builder = async (f: string, app: "lifebridge" | "heartbridge", now: number): Promise<BuildResult> => {
       builds++;
       const r = await buildFacts(f, app, now);
       if (builds === 1) return r;
@@ -264,10 +264,10 @@ describe("the comparison cache", () => {
 
   it("never writes the data copy: it is attached read-only and left byte for byte as it was", async () => {
     const file = join(dir, "untouched.db");
-    copyFileSync(syntheticDb("vitabridge", dir, 3, COHORT), file);
+    copyFileSync(syntheticDb("lifebridge", dir, 3, COHORT), file);
     const sha = () => createHash("sha256").update(readFileSync(file)).digest("hex");
     const before = sha();
-    const r = await buildFacts(file, "vitabridge", nowSec());
+    const r = await buildFacts(file, "lifebridge", nowSec());
     expect(r.stats.participants).toBe(8 + COHORT);
     expect(sha()).toBe(before);
     expect(readdirSync(dir).filter((f) => f.startsWith("untouched.db"))).toEqual(["untouched.db"]);
@@ -275,7 +275,7 @@ describe("the comparison cache", () => {
 });
 
 it("an admin sees the cache's state, never its values", async () => {
-  const s = await testServer({ dir, dataFile: syntheticDb("vitabridge", dir, 3, COHORT) });
+  const s = await testServer({ dir, dataFile: syntheticDb("lifebridge", dir, 3, COHORT) });
   await s.comparison.ensure();
   const a = s.client();
   await a.login(ADMIN.username, ADMIN.password);

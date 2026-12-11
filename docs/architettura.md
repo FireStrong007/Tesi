@@ -1,6 +1,6 @@
 # Architettura
 
-Come sono fatte VitaBridge e HeartBridge, chi fa cosa e dove mettere le mani per i cambiamenti più probabili. Per installare e configurare: il [README](../README.md). Per il perché delle scelte: [decisioni.md](decisioni.md).
+Come sono fatte LifeBridge e HeartBridge, chi fa cosa e dove mettere le mani per i cambiamenti più probabili. Per installare e configurare: il [README](../README.md). Per il perché delle scelte: [decisioni.md](decisioni.md).
 
 ## Il flusso dei dati
 

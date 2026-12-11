@@ -1,10 +1,10 @@
 /**
- * The app's configuration, chosen when it is built (VITE_APP=vitabridge|heartbridge): name, device,
+ * The app's configuration, chosen when it is built (VITE_APP=lifebridge|heartbridge): name, device,
  * the sections it has and what it does with the ones its device does not measure. Colours and icon
  * follow it too (index.css `:root[data-brand=…]`, vite.config.ts brandAssets). The server it talks to
  * must be the same app (App.tsx checks /api/auth/me).
  */
-export type AppId = "vitabridge" | "heartbridge";
+export type AppId = "lifebridge" | "heartbridge";
 
 /**
  * A section the device does not measure: "hidden" (not in the menus nor on the Home) or
@@ -13,7 +13,7 @@ export type AppId = "vitabridge" | "heartbridge";
 export type MissingSection = "hidden" | "unavailable";
 
 /**
- * sections of VitaBridge that a watch may not have: resting_hr = the resting line and tile of
+ * sections of LifeBridge that a watch may not have: resting_hr = the resting line and tile of
  * «Battito»; rem = the REM stage in the sleep charts, tiles and legends; restless = the «Momenti di
  * irrequietezza» tile
  */
@@ -39,9 +39,9 @@ export interface Brand {
 }
 
 export const BRANDS: Record<AppId, Brand> = {
-  vitabridge: {
-    id: "vitabridge",
-    name: "VitaBridge",
+  lifebridge: {
+    id: "lifebridge",
+    name: "LifeBridge",
     tagline: "I dati del tuo bracciale per lo studio",
     device: { noun: "bracciale", the: "il bracciale", your: "il tuo bracciale" },
     missing: {},
@@ -66,7 +66,7 @@ export const BRANDS: Record<AppId, Brand> = {
   },
 };
 
-export const BRAND: Brand = BRANDS[import.meta.env.VITE_APP === "heartbridge" ? "heartbridge" : "vitabridge"];
+export const BRAND: Brand = BRANDS[import.meta.env.VITE_APP === "heartbridge" ? "heartbridge" : "lifebridge"];
 
 /** what an app does with a section: shown, hidden, or shown as not available on this device */
 export const sectionModeOf = (brand: Brand, s: string): "shown" | MissingSection => brand.missing[s as OptionalSection] ?? "shown";

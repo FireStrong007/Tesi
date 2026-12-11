@@ -1,5 +1,5 @@
 /**
- * npm run measure:compare -- <research database> [vitabridge|heartbridge]
+ * npm run measure:compare -- <research database> [lifebridge|heartbridge]
  * Builds the comparison cache once from a database (read-only, like the server) and reports the
  * time, the process memory and the size of the result. The database is never written.
  */
@@ -7,8 +7,8 @@ import { resolve } from "node:path";
 import { isAppId } from "@bridge/core/datasets";
 import { buildFacts } from "./build";
 
-const [file, app = "vitabridge"] = process.argv.slice(2);
-if (!file || !isAppId(app)) throw new Error("Uso: npm run measure:compare -- <database> [vitabridge|heartbridge]");
+const [file, app = "lifebridge"] = process.argv.slice(2);
+if (!file || !isAppId(app)) throw new Error("Uso: npm run measure:compare -- <database> [lifebridge|heartbridge]");
 const base = process.env.INIT_CWD ?? process.cwd();
 const r = await buildFacts(resolve(base, file), app, Math.floor(Date.now() / 1000));
 const json = JSON.stringify(r.people).length;

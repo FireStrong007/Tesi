@@ -1,5 +1,5 @@
 // Minimal offline cache: network first, falls back to cache. Keeps the app usable without connection.
-const CACHE = "vitabridge-v1";
+const CACHE = "lifebridge-v1";
 self.addEventListener("install", (e) => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", (e) => {

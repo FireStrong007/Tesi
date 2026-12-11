@@ -71,6 +71,12 @@ export interface Config {
 
 export class ConfigError extends Error {}
 
+/** APP not valid; VitaBridge was renamed LifeBridge in December 2026 (APP=vitabridge → lifebridge) */
+const appProblem = (app: string) =>
+  app === "vitabridge"
+    ? "APP=vitabridge: l'app ora si chiama LifeBridge, imposta APP=lifebridge"
+    : `APP deve essere lifebridge o heartbridge (trovato «${app}»)`;
+
 const num = (env: NodeJS.ProcessEnv, key: string, def: number, min = 0) => {
   const raw = env[key];
   if (raw == null || raw === "") return def;
@@ -114,13 +120,13 @@ function secret(env: NodeJS.ProcessEnv, key: string, baseDir: string): string | 
 /** Reads the configuration; relative paths are resolved against `baseDir`. */
 export function loadConfig(env: NodeJS.ProcessEnv, baseDir = process.cwd()): Config {
   const path = (p: string) => (isAbsolute(p) ? p : resolve(baseDir, p));
-  const app = (env.APP ?? "vitabridge").trim();
-  if (!isAppId(app)) throw new ConfigError(`APP deve essere vitabridge o heartbridge (trovato «${app}»)`);
+  const app = (env.APP ?? "lifebridge").trim();
+  if (!isAppId(app)) throw new ConfigError(appProblem(app));
   const production = env.NODE_ENV === "production";
 
   let publicOrigin = env.PUBLIC_ORIGIN?.trim();
   if (!publicOrigin) {
-    if (production) throw new ConfigError("Manca la variabile PUBLIC_ORIGIN (es. https://vitabridge.esempio.it)");
+    if (production) throw new ConfigError("Manca la variabile PUBLIC_ORIGIN (es. https://lifebridge.esempio.it)");
     publicOrigin = "http://localhost:5173"; // the Vite dev server, which forwards /api here
   }
   let origin: URL;
@@ -223,11 +229,11 @@ export function dataSourceId(app: AppId, mode: "file" | "backup", location: stri
 /**
  * Only what the accounts database needs (also used by the administrator commands, src/admin-cli.ts).
  * Without AUTH_DB the file is named after the data: with DATA_FILE=data/synthetic-garmin.db it is
- * auth/vitabridge-synthetic-garmin-auth.db, so that synthetic and real data never share accounts.
+ * auth/lifebridge-synthetic-garmin-auth.db, so that synthetic and real data never share accounts.
  */
 export function loadAuthConfig(env: NodeJS.ProcessEnv, baseDir = process.cwd()): Pick<Config, "app" | "authDb" | "sessionIdleMs" | "source"> {
-  const app = (env.APP ?? "vitabridge").trim();
-  if (!isAppId(app)) throw new ConfigError(`APP deve essere vitabridge o heartbridge (trovato «${app}»)`);
+  const app = (env.APP ?? "lifebridge").trim();
+  if (!isAppId(app)) throw new ConfigError(appProblem(app));
   const where = dataLocation(env, baseDir);
   const named = where.mode === "file" ? `${app}-${basename(where.location, extname(where.location)).replace(/[^\w.-]+/g, "-")}` : app;
   const authDb = env.AUTH_DB?.trim() || `auth/${named}-auth.db`;

@@ -2,6 +2,11 @@
 
 Le scelte fatte durante il lavoro, con il loro motivo, per chi non l'ha seguito. Ogni voce dice cosa si è deciso, perché, e dove sta nel codice. Prima di cambiare una di queste scelte conviene capire il motivo: molte nascono da un problema trovato sui dati veri.
 
+## Nome
+
+**VitaBridge si chiama LifeBridge (dicembre 2026).**
+Il nome è cambiato prima della pubblicazione, quando non c'erano ancora account né copie da migrare. È cambiato ovunque, compreso l'identificativo tecnico (`APP=lifebridge`, `apps/web/brands/lifebridge`, il servizio e i volumi Docker `lifebridge`, `deploy/lifebridge.env`), così chi continua il progetto trova un nome solo. Il vecchio nome resta nella cronologia, nel piano originale e nel ramo `legacy-bluetooth`. Un server avviato con il vecchio `APP=vitabridge` si ferma e dice di usare `APP=lifebridge`.
+
 ## Dati e server
 
 **Le app leggono soltanto: il server dello studio non si tocca.**

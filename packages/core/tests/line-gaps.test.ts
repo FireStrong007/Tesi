@@ -37,7 +37,7 @@ describe("where a chart's line breaks (core/line-gaps)", () => {
     expect(isolatedPoints(pts, gap)).toEqual([lone]);
   });
 
-  it("per-minute series (Garmin) keep the chart's old threshold: VitaBridge unchanged", () => {
+  it("per-minute series (Garmin) keep the chart's old threshold: LifeBridge unchanged", () => {
     const minute = [...every(120, 60), ...every(60, 60, T0 + 120 * 60 + 20 * 60), ...every(30, 60, T0 + 200 * 60 + 40 * 60)];
     for (const min of [900, 1800, 3600]) {
       expect(lineGap(minute, min)).toBe(min);

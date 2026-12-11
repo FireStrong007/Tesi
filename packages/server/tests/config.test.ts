@@ -10,15 +10,15 @@ const base = { DATA_MODE: "file", DATA_FILE: "data/x.db" };
 describe("configuration", () => {
   it("has development defaults and requires PUBLIC_ORIGIN in production", () => {
     const c = loadConfig(base, "/srv");
-    expect(c).toMatchObject({ app: "vitabridge", port: 8787, publicOrigin: "http://localhost:5173", trustProxy: false, secureCookies: false });
+    expect(c).toMatchObject({ app: "lifebridge", port: 8787, publicOrigin: "http://localhost:5173", trustProxy: false, secureCookies: false });
     expect(c.sessionIdleMs).toEqual({ participant: 30 * 86_400_000, admin: 8 * 3_600_000 });
     expect(() => loadConfig({ ...base, NODE_ENV: "production" })).toThrow(/PUBLIC_ORIGIN/);
   });
 
   it("checks PUBLIC_ORIGIN and TRUST_PROXY; https gives secure cookies", () => {
-    const c = loadConfig({ ...base, PUBLIC_ORIGIN: "https://vitabridge.example.org", TRUST_PROXY: "true" });
-    expect(c).toMatchObject({ publicOrigin: "https://vitabridge.example.org", trustProxy: true, secureCookies: true });
-    expect(() => loadConfig({ ...base, PUBLIC_ORIGIN: "https://vitabridge.example.org/app" })).toThrow(/senza percorso/);
+    const c = loadConfig({ ...base, PUBLIC_ORIGIN: "https://lifebridge.example.org", TRUST_PROXY: "true" });
+    expect(c).toMatchObject({ publicOrigin: "https://lifebridge.example.org", trustProxy: true, secureCookies: true });
+    expect(() => loadConfig({ ...base, PUBLIC_ORIGIN: "https://lifebridge.example.org/app" })).toThrow(/senza percorso/);
     expect(() => loadConfig({ ...base, PUBLIC_ORIGIN: "non un indirizzo" })).toThrow(/non è un indirizzo/);
     expect(() => loadConfig({ ...base, TRUST_PROXY: "forse" })).toThrow(/TRUST_PROXY/);
   });
@@ -31,6 +31,8 @@ describe("configuration", () => {
     expect(() => loadConfig({ ...env, BACKUP_URL: "https://u:p@server.example.org/admin/backup" })).toThrow(/credenziali/);
     expect(() => loadConfig({ ...env, BACKUP_PASSWORD: "" })).toThrow(/BACKUP_PASSWORD/);
     expect(() => loadConfig({ ...base, APP: "altro" })).toThrow(/APP/);
+    // the old name (VitaBridge, renamed LifeBridge): a message that says what to write instead
+    expect(() => loadConfig({ ...base, APP: "vitabridge" })).toThrow(/APP=lifebridge/);
     expect(() => loadConfig({ ...base, ADMIN_USERNAME: "admin" })).toThrow(/insieme/);
   });
 

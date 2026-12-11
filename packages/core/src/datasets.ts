@@ -8,7 +8,7 @@ import { COMPARE_METRICS, type CompareMetric } from "./comparison/types";
 import { GIMA_SCHEMA } from "./gima/schema";
 import { SERVER_SCHEMA } from "./server/schema";
 
-export const APPS = ["vitabridge", "heartbridge"] as const;
+export const APPS = ["lifebridge", "heartbridge"] as const;
 export type AppId = (typeof APPS)[number];
 
 export const isAppId = (v: unknown): v is AppId => typeof v === "string" && (APPS as readonly string[]).includes(v);
@@ -51,9 +51,9 @@ export const tablesOf = (schema: string) => [...schema.matchAll(/CREATE TABLE IF
 const ms = (name: string, time = "TIMESTAMP"): DataTable => ({ name, time, unit: "ms" });
 
 export const DATASETS: Record<AppId, Dataset> = {
-  vitabridge: {
-    app: "vitabridge",
-    label: "VitaBridge",
+  lifebridge: {
+    app: "lifebridge",
+    label: "LifeBridge",
     schema: SERVER_SCHEMA,
     requiredTables: tablesOf(SERVER_SCHEMA),
     // BASE_ACTIVITY_SUMMARY is left out: no participant has workouts and the app has no page for them

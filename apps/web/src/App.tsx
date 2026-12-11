@@ -137,7 +137,7 @@ function InsecureContext() {
 
 /** This build is one app (brand.ts), the server another: say so, nothing else would work. */
 function WrongServer({ server }: { server: string }) {
-  const names: Record<string, string> = { vitabridge: "VitaBridge", heartbridge: "HeartBridge" };
+  const names: Record<string, string> = { lifebridge: "LifeBridge", heartbridge: "HeartBridge" };
   return (
     <Centered>
       <TriangleAlertIcon className="text-destructive size-6" />

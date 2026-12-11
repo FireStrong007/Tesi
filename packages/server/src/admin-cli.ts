@@ -3,7 +3,7 @@
  *   npm run admin:create -- <nome> [--permessi gestione,monitoraggio]
  *                                           a new administrator; without --permessi every
  *                                           permission of the app (HeartBridge: gestione account
- *                                           and monitoraggio; VitaBridge: gestione account)
+ *                                           and monitoraggio; LifeBridge: gestione account)
  *   npm run admin:reset-password -- <nome>  a new temporary password (any account)
  *   npm run admin:accept-source             the accounts database accepts the data source now
  *                                           configured (the same data moved elsewhere)

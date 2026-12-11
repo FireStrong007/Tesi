@@ -1,6 +1,6 @@
 /**
  * The authentication database, separate from the research data and written only by this server
- * (e.g. auth/vitabridge-synthetic-garmin-auth.db): accounts, sessions, the audit log and the data
+ * (e.g. auth/lifebridge-synthetic-garmin-auth.db): accounts, sessions, the audit log and the data
  * source it belongs to (auth_meta). A participant's account names the participant twice, by
  * participant.id and by participant.name (the code, unique): auth/link.ts checks that the two
  * still go together in the data copy in use. An administrator has permissions, kept apart so that
@@ -240,7 +240,7 @@ export class AuthStore {
 
   /**
    * `opts.app`: the app this accounts database serves. When the permissions arrive (migration 4),
-   * HeartBridge's administrators until then get the monitoring too; VitaBridge has no monitoring.
+   * HeartBridge's administrators until then get the monitoring too; LifeBridge has no monitoring.
    */
   constructor(
     path: string,

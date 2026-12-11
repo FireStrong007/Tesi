@@ -21,7 +21,7 @@ export interface Me {
     permissions?: { accounts: boolean; monitor: boolean };
   };
   csrfToken: string;
-  app: { id: "vitabridge" | "heartbridge"; label: string };
+  app: { id: "lifebridge" | "heartbridge"; label: string };
   /** the rules the server computes with: the app follows the same ones */
   study: { timeZone: string; validDayHours: number };
   /** the server's data source (a fingerprint): the device's copy belongs to it */
@@ -37,7 +37,7 @@ export function onLogout(fn: () => Promise<void>) {
   return () => void logoutHooks.delete(fn);
 }
 
-/** serverApp: which app the server is (VitaBridge or HeartBridge), known also before the login */
+/** serverApp: which app the server is (LifeBridge or HeartBridge), known also before the login */
 type State = { status: "loading" } | { status: "anonymous"; reason?: "expired"; serverApp?: string } | { status: "offline"; message: string } | { status: "ready"; me: Me };
 
 interface AuthApi {

@@ -12,14 +12,14 @@ import { executor } from "../src/sqlite";
 import { syntheticDb, tempDir } from "./helpers";
 
 const dir = tempDir();
-const ds = DATASETS.vitabridge;
+const ds = DATASETS.lifebridge;
 const sha = (p: string) => createHash("sha256").update(readFileSync(p)).digest("hex");
 const quietLog = (lines: string[] = []) => createLogger({ sink: (l) => lines.push(l), secrets: ["segreta-del-backup"] });
 
 describe("file mode", () => {
   it("opens the database read-only: writes are refused, the file and its folder are not touched", async () => {
     const file = join(dir, "file-mode.db");
-    copyFileSync(syntheticDb("vitabridge", dir), file);
+    copyFileSync(syntheticDb("lifebridge", dir), file);
     const before = sha(file);
     const src = new FileDataSource(file, ds, quietLog());
     await src.start();
@@ -36,7 +36,7 @@ describe("file mode", () => {
 
   it("reopens the file when it changes and refuses one with a non-empty -wal next to it", async () => {
     const file = join(dir, "file-mode-2.db");
-    copyFileSync(syntheticDb("vitabridge", dir), file);
+    copyFileSync(syntheticDb("lifebridge", dir), file);
     const src = new FileDataSource(file, ds, quietLog());
     await src.start();
     const v1 = src.current().version;
@@ -74,7 +74,7 @@ const backupCfg = (name: string): Extract<DataConfig, { mode: "backup" }> => ({
 });
 
 describe("backup mode", () => {
-  const good = () => new Response(readFileSync(syntheticDb("vitabridge", dir)));
+  const good = () => new Response(readFileSync(syntheticDb("lifebridge", dir)));
 
   it("downloads with HTTP Basic, checks the copy and uses it; one download at a time for everyone", async () => {
     let release!: () => void;
@@ -112,16 +112,16 @@ describe("backup mode", () => {
     const v = src.current().version;
 
     const wrongVersion = join(dir, "wrong-version.db");
-    copyFileSync(syntheticDb("vitabridge", dir), wrongVersion);
+    copyFileSync(syntheticDb("lifebridge", dir), wrongVersion);
     const w = new DatabaseSync(wrongVersion);
     w.exec("PRAGMA user_version = 2");
     w.close();
     const missingTable = join(dir, "missing-table.db");
-    copyFileSync(syntheticDb("vitabridge", dir), missingTable);
+    copyFileSync(syntheticDb("lifebridge", dir), missingTable);
     const m = new DatabaseSync(missingTable);
     m.exec("DROP TABLE GARMIN_STRESS_SAMPLE");
     m.close();
-    const truncated = readFileSync(syntheticDb("vitabridge", dir)).subarray(0, 50_000);
+    const truncated = readFileSync(syntheticDb("lifebridge", dir)).subarray(0, 50_000);
 
     const bad: [string, () => Response, RegExp][] = [
       ["server error", () => new Response("errore", { status: 500 }), /500/],
@@ -146,7 +146,7 @@ describe("backup mode", () => {
     expect(all).not.toContain(Buffer.from("amministratore:segreta-del-backup").toString("base64"));
 
     // a gzip-compressed backup is fine; afterwards only the copy in use and the previous one stay
-    answer = () => new Response(gzipSync(readFileSync(syntheticDb("vitabridge", dir))));
+    answer = () => new Response(gzipSync(readFileSync(syntheticDb("lifebridge", dir))));
     expect((await src.refresh()).updated).toBe(true);
     answer = good;
     await src.refresh();

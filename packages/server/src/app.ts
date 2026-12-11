@@ -44,7 +44,7 @@ export interface AppDeps {
   log: Logger;
   /** the comparison with the other participants (absent: the endpoints answer 503) */
   comparison?: ComparisonService;
-  /** HeartBridge's monitoring (made here when absent; VitaBridge has none) */
+  /** HeartBridge's monitoring (made here when absent; LifeBridge has none) */
   monitor?: MonitorService;
   now?: () => number;
 }
@@ -557,7 +557,7 @@ export function createApp(deps: AppDeps) {
 
   // «monitoraggio»: every participant's blood pressure and heart rate of one day, as summaries only
   // (core/monitor.ts), never the rows; each request in the audit log (grouped: recordMonitorView).
-  // VitaBridge has no such route (404).
+  // LifeBridge has no such route (404).
   if (config.app === "heartbridge") {
     const monitor = deps.monitor ?? new MonitorService(ds);
     app.get("/api/monitor/daily", requirePermission("monitor"), async (c) => {

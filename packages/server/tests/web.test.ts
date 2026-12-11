@@ -12,7 +12,7 @@ function webDir() {
   const root = join(dir, `web-${Math.random().toString(36).slice(2)}`);
   const web = join(root, "dist");
   mkdirSync(join(web, "assets"), { recursive: true });
-  writeFileSync(join(web, "index.html"), "<!doctype html><title>VitaBridge</title>");
+  writeFileSync(join(web, "index.html"), "<!doctype html><title>LifeBridge</title>");
   writeFileSync(join(web, "sw.js"), "// service worker");
   writeFileSync(join(web, "manifest.webmanifest"), "{}");
   writeFileSync(join(web, "assets", "index-abc123.js"), "console.log(1)".repeat(200));
@@ -27,7 +27,7 @@ describe("the web app from the same server", () => {
     const c = s.client();
     const index = await c.get("/");
     expect(index.status).toBe(200);
-    expect(index.text).toContain("<title>VitaBridge</title>");
+    expect(index.text).toContain("<title>LifeBridge</title>");
     expect(index.headers.get("content-type")).toBe("text/html; charset=utf-8");
     expect(index.headers.get("cache-control")).toBe("no-cache");
     expect(index.headers.get("content-security-policy")).toBe(CONTENT_SECURITY_POLICY);

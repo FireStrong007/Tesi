@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 export type Theme = "light" | "dark" | "system";
-const KEY = "vitabridge-theme";
+const KEY = "lifebridge-theme";
 
 function read(): Theme {
   try {

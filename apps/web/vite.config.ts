@@ -4,9 +4,9 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig, type Plugin } from "vite";
 
-type AppId = "vitabridge" | "heartbridge";
+type AppId = "lifebridge" | "heartbridge";
 const TITLE: Record<AppId, { name: string; themeColor: string }> = {
-  vitabridge: { name: "VitaBridge", themeColor: "#0f766e" },
+  lifebridge: { name: "LifeBridge", themeColor: "#0f766e" },
   heartbridge: { name: "HeartBridge", themeColor: "#cf5539" },
 };
 
@@ -40,7 +40,7 @@ function brandAssets(app: AppId): Plugin {
 
 // the app is chosen with --mode heartbridge (or VITE_APP): name, colours, icon, sections (src/brand.ts)
 export default defineConfig(({ mode }) => {
-  const app: AppId = mode === "heartbridge" || process.env.VITE_APP === "heartbridge" ? "heartbridge" : "vitabridge";
+  const app: AppId = mode === "heartbridge" || process.env.VITE_APP === "heartbridge" ? "heartbridge" : "lifebridge";
   return {
     // relative paths: the build works at any address
     base: "./",

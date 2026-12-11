@@ -57,7 +57,7 @@ function localDb(): SqlExecutor {
   return oo1Executor(new sqlite3.oo1.DB(":memory:") as Oo1Db);
 }
 
-const TABLES = DATASETS.vitabridge.dataTables;
+const TABLES = DATASETS.lifebridge.dataTables;
 /** every row of the participant, per table, in key order (the same columns as the copy) */
 async function rowsOf(db: SqlExecutor, pid: number | null) {
   const out: Record<string, unknown[]> = {};
@@ -73,12 +73,12 @@ describe("the browser's copy of a participant's data", () => {
   let g01Id: number;
   /** the server's data source, as /api/auth/me gives it */
   let source: string;
-  const g04 = (o: Partial<CopyOwner> = {}): CopyOwner => ({ app: "vitabridge", username: "syn-g04", participantId: pid, participantCode: "SYN-G04", source, ...o });
-  const g01 = (): CopyOwner => ({ app: "vitabridge", username: "syn-g01", participantId: g01Id, participantCode: "SYN-G01", source });
+  const g04 = (o: Partial<CopyOwner> = {}): CopyOwner => ({ app: "lifebridge", username: "syn-g04", participantId: pid, participantCode: "SYN-G04", source, ...o });
+  const g01 = (): CopyOwner => ({ app: "lifebridge", username: "syn-g01", participantId: g01Id, participantCode: "SYN-G01", source });
 
   beforeAll(async () => {
     const path = join(dir, "server-copy.db");
-    copyFileSync(syntheticDb("vitabridge", dir), path);
+    copyFileSync(syntheticDb("lifebridge", dir), path);
     server = writableSource(path);
     const s = await testServer({ dir, data: server.src });
     // SYN-G04 has two bands: the first one stopped some days before the second
@@ -101,11 +101,11 @@ describe("the browser's copy of a participant's data", () => {
     const devices = await local.all<{ id: number }>("SELECT id FROM device_info ORDER BY id");
     expect(devices.length).toBe(2);
     // the same days from the copy as from the server's database, through the same adapter
-    await createAppTables(local, "vitabridge", { materialize: true });
+    await createAppTables(local, "lifebridge", { materialize: true });
     const serverSide = executor(new DatabaseSync(":memory:"));
     await serverSide.run(`ATTACH DATABASE '${server.db.location()!.replace(/'/g, "''")}' AS s`);
-    for (const t of DATASETS.vitabridge.requiredTables) await serverSide.run(`CREATE TEMP VIEW "${t}" AS SELECT * FROM s."${t}"`);
-    await createAppTables(serverSide, "vitabridge");
+    for (const t of DATASETS.lifebridge.requiredTables) await serverSide.run(`CREATE TEMP VIEW "${t}" AS SELECT * FROM s."${t}"`);
+    await createAppTables(serverSide, "lifebridge");
     const to = addDays(startOfDay(NOW.getTime() / 1000), 1);
     const from = addDays(to, -30);
     expect(await loadRange(local, pid, from, to)).toEqual(await loadRange(serverSide, pid, from, to));
@@ -175,7 +175,7 @@ describe("the browser's copy of a participant's data", () => {
     await prepareLocalDb(local, g04());
     await syncCopy(local, api);
     expect(await dirtyFrom(local)).toBe("all"); // first download: everything
-    expect(await updateAppTables(local, "vitabridge", { from: null })).toBe("full");
+    expect(await updateAppTables(local, "lifebridge", { from: null })).toBe("full");
     await clearDirty(local);
 
     // the server changes in the last days: a late minute, a replaced stress value, a removed one
@@ -191,13 +191,13 @@ describe("the browser's copy of a participant's data", () => {
     await syncCopy(local, api);
     const dirty = await dirtyFrom(local);
     expect(typeof dirty).toBe("number"); // only the windows of the last days
-    expect(await updateAppTables(local, "vitabridge", { from: startOfDay(dirty as number) })).toBe("partial");
+    expect(await updateAppTables(local, "lifebridge", { from: startOfDay(dirty as number) })).toBe("partial");
 
     // the reference: a fresh copy, tables rebuilt in full
     const fresh = localDb();
     await prepareLocalDb(fresh, g04());
     await syncCopy(fresh, api);
-    await updateAppTables(fresh, "vitabridge", { from: null });
+    await updateAppTables(fresh, "lifebridge", { from: null });
     for (const v of LOCAL_VIEWS) {
       const all = async (db: SqlExecutor) => (await db.all(`SELECT * FROM main.${v.name}`)).map((r) => JSON.stringify(r)).sort();
       expect(await all(local), v.name).toEqual(await all(fresh));

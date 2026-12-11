@@ -37,7 +37,7 @@ export function syntheticDb(app: AppId, dir: string, days = 3, cohort = 0) {
   let path = dbCache.get(key);
   if (!path) {
     path = join(dir, `${app}-data${cohort ? `-c${cohort}` : ""}.db`);
-    if (app === "vitabridge") writeGarminDb(path, { now: NOW, participants: [...defaultGarminParticipants(), ...cohortParticipants(cohort)] });
+    if (app === "lifebridge") writeGarminDb(path, { now: NOW, participants: [...defaultGarminParticipants(), ...cohortParticipants(cohort)] });
     else writeGimaDb(path, { now: NOW, participants: [...defaultGimaParticipants(), ...gimaCohortParticipants(cohort)] });
     dbCache.set(key, path);
   }
@@ -56,7 +56,7 @@ export interface TestServer {
 }
 
 export async function testServer(opts: { app?: AppId; dir: string; dataFile?: string; env?: Record<string, string>; data?: DataSource; builder?: Builder; authDb?: string }): Promise<TestServer> {
-  const appId = opts.app ?? "vitabridge";
+  const appId = opts.app ?? "lifebridge";
   const config = loadConfig(
     {
       APP: appId,

@@ -72,7 +72,7 @@ async function expectNoData(c: Client, code: string) {
 describe("accounts and data sources", () => {
   it("an account made on one database: another source is refused at startup; once accepted, no data until an administrator relinks the code", async () => {
     const authDb = join(dir, "auth-relink.db");
-    const a = await testServer({ dir, dataFile: syntheticDb("vitabridge", dir), authDb });
+    const a = await testServer({ dir, dataFile: syntheticDb("lifebridge", dir), authDb });
     const { participants } = await participantClients(a, ["SYN-G01"]);
     expect(participants.get("SYN-G01")!.participantId).toBe(1);
 
@@ -101,7 +101,7 @@ describe("accounts and data sources", () => {
     const audit = await auditOf(admin);
     expect(audit.filter((e) => e.action === "account_flagged")).toHaveLength(1);
     expect(audit.find((e) => e.action === "account_flagged")!.detail).toMatch(new RegExp(`SYN-G01.*numero ${newId}`));
-    expect(audit.find((e) => e.action === "source_accepted")).toMatchObject({ actorUsername: expect.stringMatching(/^cli:/), detail: expect.stringMatching(/vitabridge-data\.db → .*reordered\.db/) });
+    expect(audit.find((e) => e.action === "source_accepted")).toMatchObject({ actorUsername: expect.stringMatching(/^cli:/), detail: expect.stringMatching(/lifebridge-data\.db → .*reordered\.db/) });
 
     // relinked by a click, only to the code's own new id
     const accountId = row.account!.id;
@@ -123,7 +123,7 @@ describe("accounts and data sources", () => {
 
   it("same id, another code, and the code gone: blocked, and nothing to relink", async () => {
     const authDb = join(dir, "auth-missing.db");
-    const a = await testServer({ dir, dataFile: syntheticDb("vitabridge", dir), authDb });
+    const a = await testServer({ dir, dataFile: syntheticDb("lifebridge", dir), authDb });
     await participantClients(a, ["SYN-G01"]);
     expect((await acceptSource(authDb, withoutG01)).code).toBe(0);
     const s = await testServer({ dir, dataFile: withoutG01, authDb });
@@ -145,7 +145,7 @@ describe("accounts and data sources", () => {
 
   it("the same data moved elsewhere: accepted, and the accounts whose id and code match are active again by themselves", async () => {
     const authDb = join(dir, "auth-moved.db");
-    const original = syntheticDb("vitabridge", dir);
+    const original = syntheticDb("lifebridge", dir);
     const a = await testServer({ dir, dataFile: original, authDb });
     await participantClients(a, ["SYN-G01"]);
     // first on other data (flagged), then the original data in another folder
@@ -196,7 +196,7 @@ describe("accounts and data sources", () => {
     old.prepare("INSERT INTO audit_log (at, actor_username, action, target_username, participant_id) VALUES (1, 'admin', 'account_created', 'syn-g01', 1)").run();
     old.close();
 
-    const s = await testServer({ dir, dataFile: syntheticDb("vitabridge", dir), authDb });
+    const s = await testServer({ dir, dataFile: syntheticDb("lifebridge", dir), authDb });
     expect(s.auth.db.prepare("SELECT (SELECT count(*) FROM account_settings) AS settings, (SELECT count(*) FROM session) AS sessions, (SELECT count(*) FROM audit_log) AS audit").get()).toEqual({
       settings: 1,
       sessions: 1,
@@ -218,13 +218,13 @@ describe("accounts and data sources", () => {
   it("without AUTH_DB the accounts file is named after the data: synthetic and real data never share accounts", () => {
     const synth = loadAuthConfig({ DATA_FILE: "data/synthetic-garmin.db" }, "/srv");
     const real = loadAuthConfig({ DATA_FILE: "data/gadgetbridge.db" }, "/srv");
-    expect(synth.authDb.replace(/\\/g, "/")).toMatch(/\/srv\/auth\/vitabridge-synthetic-garmin-auth\.db$/);
-    expect(real.authDb.replace(/\\/g, "/")).toMatch(/\/srv\/auth\/vitabridge-gadgetbridge-auth\.db$/);
+    expect(synth.authDb.replace(/\\/g, "/")).toMatch(/\/srv\/auth\/lifebridge-synthetic-garmin-auth\.db$/);
+    expect(real.authDb.replace(/\\/g, "/")).toMatch(/\/srv\/auth\/lifebridge-gadgetbridge-auth\.db$/);
     expect(synth.source.fingerprint).not.toBe(real.source.fingerprint);
     // the same file: the same source, however it is written
     expect(loadAuthConfig({ DATA_FILE: "/srv/data/../data/synthetic-garmin.db" }, "/elsewhere").source.fingerprint).toBe(synth.source.fingerprint);
     expect(loadAuthConfig({ DATA_FILE: "data/x.db", AUTH_DB: "auth/scelto.db" }, "/srv").authDb.replace(/\\/g, "/")).toMatch(/\/srv\/auth\/scelto\.db$/);
     const backup = loadAuthConfig({ DATA_MODE: "backup", BACKUP_URL: "https://server.example.org/admin/backup" }, "/srv");
-    expect(backup.authDb.replace(/\\/g, "/")).toMatch(/\/srv\/auth\/vitabridge-auth\.db$/);
+    expect(backup.authDb.replace(/\\/g, "/")).toMatch(/\/srv\/auth\/lifebridge-auth\.db$/);
   });
 });

@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Web app di VitaBridge e HeartBridge: i dati di un partecipante allo studio, letti dal server dello studio e tenuti in una copia nel browser (SQLite su OPFS).",
+  "description": "Web app di LifeBridge e HeartBridge: i dati di un partecipante allo studio, letti dal server dello studio e tenuti in una copia nel browser (SQLite su OPFS).",
   "license": "AGPL-3.0-or-later",
   "scripts": {
     "dev": "vite",

@@ -2,7 +2,7 @@
 
 `compose.yaml` legge da questa cartella le password del backup dei due server dei dati, come Docker secrets:
 
-- `vitabridge-backup-password.txt`
+- `lifebridge-backup-password.txt`
 - `heartbridge-backup-password.txt`
 
 Ogni file contiene solo la password; l'a capo finale viene ignorato. Il container la legge da `/run/secrets/…` tramite `BACKUP_PASSWORD_FILE`, quindi la password non compare tra le variabili d'ambiente del container (`docker inspect`).

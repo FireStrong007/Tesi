@@ -16,7 +16,7 @@ Il piano è [piano-multiutente.md](piano-multiutente.md).
 | 0. Preparazione (rami, `.gitignore`, piano) | fatta |
 | 1. Workspace (`packages/core`, `apps/web`) | fatta |
 | 2. Server di lettura, login, amministrazione | fatta, con i comandi per gli amministratori |
-| 3. VitaBridge sui dati del server, verifica dei calcoli con un export | fatta |
+| 3. LifeBridge sui dati del server, verifica dei calcoli con un export | fatta |
 | 4. Confronto con gli altri partecipanti | fatta |
 | 5. HeartBridge (adattatore Gima, ECG, pressione) | fatta, più il monitoraggio di pressione e battito |
 | 6A. Preparazione della pubblicazione e della consegna | fatta |
@@ -24,7 +24,7 @@ Il piano è [piano-multiutente.md](piano-multiutente.md).
 
 ## Cosa c'è
 
-- **Le due app:** VitaBridge (Garmin) e HeartBridge (Gima). Hanno:
+- **Le due app:** LifeBridge (Garmin) e HeartBridge (Gima). Hanno:
   - accesso con cambio della password al primo ingresso;
   - Home, Grafici (giorno, settimana, mese, «Confronta»), Dispositivi e Impostazioni;
   - in HeartBridge anche ECG, pressione, temperatura e HRV;
@@ -53,6 +53,10 @@ Il piano è [piano-multiutente.md](piano-multiutente.md).
   - la password arriva come Docker secret e non compare tra le variabili del container;
   - la copia viene scaricata, verificata e messa in uso;
   - nei log non compare nessuna password.
+
+## Nuovo nome (11 dicembre 2026)
+
+VitaBridge è stata rinominata **LifeBridge**, identificativo tecnico compreso (`APP=lifebridge`); il motivo è in [decisioni.md](decisioni.md). In sviluppo: nel proprio `.env` va `APP=lifebridge`, e i database degli account locali col vecchio nome (`auth/vitabridge-…`) non si usano più, quindi gli account di prova vanno ricreati.
 
 ## Pulizia della cronologia (1° dicembre 2026)
 

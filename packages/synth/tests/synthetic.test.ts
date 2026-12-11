@@ -21,7 +21,7 @@ describe("synthetic server databases", () => {
     const db = new DatabaseSync(path, { readOnly: true });
     expect(count(db, "SELECT user_version AS n FROM pragma_user_version")).toBe(1);
     const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map((t) => t.name);
-    expect(tables.sort()).toEqual([...DATASETS.vitabridge.requiredTables].sort());
+    expect(tables.sort()).toEqual([...DATASETS.lifebridge.requiredTables].sort());
     expect(count(db, "SELECT count(*) AS n FROM participant")).toBe(8);
     expect(count(db, "SELECT count(*) AS n FROM device")).toBe(9); // one participant has two bands
     // counters are cumulative and -1 means not measured, like Gadgetbridge

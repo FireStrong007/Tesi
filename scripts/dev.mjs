@@ -11,7 +11,7 @@ if (!existsSync(".env") && !process.env.DATA_FILE) console.warn("[dev] Manca il 
 const npmCli = process.env.npm_execpath;
 const args = process.argv.slice(2);
 const appAt = args.indexOf("--app");
-const app = appAt >= 0 ? args.splice(appAt, 2)[1] : "vitabridge";
+const app = appAt >= 0 ? args.splice(appAt, 2)[1] : "lifebridge";
 const viteArgs = [...args];
 if (app === "heartbridge") {
   Object.assign(process.env, {
@@ -23,8 +23,8 @@ if (app === "heartbridge") {
     DATA_FILE: process.env.HEARTBRIDGE_DATA_FILE ?? "data/synthetic-gima.db",
   });
   viteArgs.unshift("--mode", "heartbridge", "--port", "5174");
-} else if (app !== "vitabridge") {
-  console.error("[dev] --app deve essere vitabridge o heartbridge");
+} else if (app !== "lifebridge") {
+  console.error("[dev] --app deve essere lifebridge o heartbridge");
   process.exit(2);
 }
 const run = (args) => (npmCli ? spawn(process.execPath, [npmCli, ...args], { stdio: ["ignore", "pipe", "pipe"] }) : spawn("npm", args, { stdio: ["ignore", "pipe", "pipe"] }));

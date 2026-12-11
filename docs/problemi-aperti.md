@@ -39,7 +39,7 @@ Quello che resta da decidere o da verificare, diviso per chi può rispondere, pi
 
 Cosa serve:
 - una macchina con Docker e Compose, oppure Node 24;
-- due indirizzi con certificato HTTPS, per esempio `vitabridge.<dominio>` e `heartbridge.<dominio>`, con un proxy (Caddy, nginx);
+- due indirizzi con certificato HTTPS, per esempio `lifebridge.<dominio>` e `heartbridge.<dominio>`, con un proxy (Caddy, nginx);
 - per ogni server dei dati: URL di `/admin/backup`, utente e password.
 
 Passi, quando ci sarà tutto (dettagli nel README, «Pubblicazione con Docker»):

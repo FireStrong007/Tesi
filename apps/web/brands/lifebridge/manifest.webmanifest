@@ -1,7 +1,7 @@
 {
-  "name": "VitaBridge",
-  "short_name": "VitaBridge",
-  "description": "I dati del tuo bracciale Garmin, solo sul tuo dispositivo.",
+  "name": "LifeBridge",
+  "short_name": "LifeBridge",
+  "description": "I dati del tuo bracciale Garmin per lo studio.",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#f6f7f7",

@@ -741,7 +741,7 @@ function DayView({ tab, day }: { tab: MetricId; day: number }) {
       if (!d.spo2.length)
         return (
           <NoData>
-            {BRAND.id === "vitabridge"
+            {BRAND.id === "lifebridge"
               ? "Il bracciale non ha registrato la saturazione per questa notte. Sul vívosmart 5 la misura notturna va attivata nelle impostazioni del pulsossimetro, e consuma più batteria."
               : "L'orologio non ha registrato la saturazione in questo giorno."}
           </NoData>
